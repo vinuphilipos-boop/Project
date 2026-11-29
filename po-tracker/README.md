@@ -56,6 +56,18 @@ credentials), and the app records which LT Deck content was shown in every meeti
 | **Work ethic** | Evidence log for the 20% of increment. |
 | **Settings** | Targets, bands (incl. LT Deck use 80% Green / 50% Amber), follow-up gap, backup and CSV exports. |
 
+## LAC customers by district (Kerala MLA ADF)
+
+Master Plan accounts can carry **LAC** (constituency), **District**, **Territory**, **Business associate** and **Debut MLA**.
+
+- **Accounts by stage → View: Districts** shows each stage as a list of districts with the number of LACs at that stage;
+  tap a district for a pop-up of the MLA names (and their LAC). **View: All account cards** shows the full cards.
+- The territory and its districts are summarised at the top of the person's Master Plan.
+- Visit-plan, meeting and project account lists show LAC customers as "LAC – MLA", grouped by district (north to south).
+- The account import reads the Kerala MLA tracker's headings directly (Constituency Name, MLA Name, District, Territory,
+  Sales Owner, Business Associate, Status, Estimated Value). Rows are matched by LAC first, so re-importing updates.
+- An import never moves an account's stage backwards and never blanks a field with an empty cell.
+
 ## Say/Do ratio (plan vs actual)
 
 The morning visit plan is the **Say**; clients actually met are the **Do**. At the evening close each planned client shows

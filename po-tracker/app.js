@@ -473,8 +473,13 @@
   const accName = (id) => (S.accounts.find((a) => a.id === id) || {}).name || "(unknown account)";
   const stageChip = (st) => `<span class="stage st${STAGES.indexOf(st)}" title="${esc(STAGE_DEF[st] || "")}">${esc(st)}</span>`;
   const deckTxt = (keys) => (keys || []).map((k) => (DECK.find(([x]) => x === k) || [, k])[1]).join(", ");
+  const accLabel = (a) => (a.lac ? `${a.lac} LAC – ${a.name}` : a.name);
   function accountOpts(o, sel = "") {
-    const accs = S.accounts.filter((a) => a.owner === o && !a.archived).sort((a, b) => a.name.localeCompare(b.name));
+    const accs = S.accounts.filter((a) => a.owner === o && !a.archived).sort((a, b) => accLabel(a).localeCompare(accLabel(b)));
+    if (accs.some((a) => a.district)) { // LAC customers: pick by district
+      const ds = [...new Set(accs.map((a) => a.district || "Other"))].sort(distSort);
+      return ds.map((d) => `<optgroup label="${esc(d)}">${accs.filter((a) => (a.district || "Other") === d).map((a) => `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${esc(accLabel(a))} · ${a.stage}${a.potential === "High" ? " ★" : ""}</option>`).join("")}</optgroup>`).join("");
+    }
     return STAGES.map((st) => { const xs = accs.filter((a) => a.stage === st); return xs.length ? `<optgroup label="${st}">${xs.map((a) => `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${esc(a.name)}${a.potential === "High" ? " ★" : ""}</option>`).join("")}</optgroup>` : ""; }).join("");
   }
   function daily() {
@@ -719,11 +724,14 @@
 
   // ----- Master Plan import (CSV or rows pasted from a spreadsheet) -----
   const IMPORT_COLS = [ // [field, heading, other accepted headings]
-    ["name", "Customer", ["customer / firm", "company name", "account", "name"]], ["type", "Type", []], ["potential", "Potential", []],
-    ["stage", "Stage", ["milestone"]], ["stageDate", "Stage since", ["since"]], ["contact", "Key person", ["contact"]],
+    ["name", "Customer", ["customer / firm", "company name", "account", "name", "mla name", "mla"]], ["type", "Type", []], ["potential", "Potential", []],
+    ["stage", "Stage", ["milestone", "status"]], ["stageDate", "Stage since", ["since"]], ["contact", "Key person", ["contact"]],
     ["phone", "Phone", ["phone no", "mobile"]], ["email", "Email", ["email id"]], ["city", "City / area", ["city", "area", "location"]],
-    ["leadCr", "Lead value (Rs Cr)", ["lead value", "target"]], ["actualCr", "Actual YTD (Rs Cr)", ["actual ytd", "actual"]],
+    ["leadCr", "Lead value (Rs Cr)", ["lead value", "target", "estimated value"]], ["actualCr", "Actual YTD (Rs Cr)", ["actual ytd", "actual"]],
     ["nextAction", "Next action", []], ["nextDate", "Next date", ["next action date"]], ["notes", "Notes", []],
+    ["lac", "LAC", ["constituency name", "constituency", "lac name", "assembly constituency"]], ["district", "District", []],
+    ["territory", "Territory", ["zone", "region"]], ["ba", "Business associate", ["business associate", "associate"]],
+    ["debut", "Debut MLA", ["debut", "debutant", "debut mla?"]],
   ];
   function parseRows(text) {
     const first = text.split("\n")[0];
@@ -749,7 +757,7 @@
     return "";
   }
   // Whole-team files: an "Owner" column says whose each row is.
-  const OWNER_HEADS = ["owner", "owner name", "sales person", "salesperson", "sales executive", "executive", "assigned to", "team member", "member"];
+  const OWNER_HEADS = ["owner", "owner name", "sales owner", "sales person", "salesperson", "sales executive", "executive", "assigned to", "team member", "member"];
   function ownerFromCell(v) {
     const t = String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
     if (!t) return null;
@@ -782,6 +790,8 @@
     const parts = Object.entries(tot.by).map(([o, c]) => `${ownerName(o)}: ${c.added} added, ${c.updated} updated${c.orders ? `, ${c.orders} order(s) ${cr(c.orderCr)}` : ""}`);
     if (tot.linked) parts.push(`${tot.linked} linked to Master Plan`);
     if (tot.small.length) parts.push(`Check: order amount under Rs 1 lakh on ${tot.small.join(", ")}`);
+    const kept = results.reduce((t, r) => t + (r.keptStage || 0), 0);
+    if (kept) parts.push(`${kept} account(s) kept their later stage (the file had an earlier one)`);
     const unknown = [...new Set(tot.skipped)];
     if (tot.skipped.length) parts.push(`${tot.skipped.length} row(s) skipped – owner not recognised: ${unknown.map((x) => `"${x || "(blank)"}"`).join(", ")}`);
     parts.push(...tot.errors);
@@ -804,24 +814,35 @@
     if (col.name == null) return { error: "No 'Customer' column found in the first row." };
     const own = rowOwner(ownerId, head); if (own.error) return { error: own.error };
     const pick = (list, v, def) => list.find((x) => x.toLowerCase() === String(v || "").trim().toLowerCase()) || def;
-    const res = { added: 0, updated: 0, by: {}, skipped: [] };
+    const res = { added: 0, updated: 0, by: {}, skipped: [], keptStage: 0 };
+    const crValue = (v) => { const n = num(String(v).replace(/[,\s₹]/g, "")); return n > 1000 ? n / 1e7 : n; }; // a rupee figure becomes crore
     for (const r of rows) {
       if (r.every((c) => !c.trim())) break; // stop at the first blank row
       const g = (f) => (col[f] == null ? "" : String(r[col[f]] ?? "").trim());
-      const name = g("name"); if (!name) continue;
+      const has = (f) => g(f) !== ""; // a blank cell never overwrites what is already there
+      const name = g("name").replace(/^(shri|smt|sri|miss|mrs|ms|mr|dr|prof|adv)\.?\s+/i, ""); if (!name) continue;
       const oid = own.get(r); if (!oid) { res.skipped.push(String(r[own.col] ?? "").trim()); continue; }
-      const data = { name, contact: g("contact"), phone: g("phone"), email: g("email"), city: g("city"), nextAction: g("nextAction"), notes: g("notes") };
-      if (col.type != null) data.type = pick(ACC_TYPES, g("type"), "Other");
-      if (col.potential != null) data.potential = pick(POTENTIAL, g("potential"), "Medium");
-      if (col.leadCr != null) data.leadCr = num(g("leadCr"));
-      if (col.actualCr != null) data.actualCr = num(g("actualCr"));
-      if (col.nextDate != null) data.nextDate = toISO(g("nextDate"));
-      const stage = col.stage != null ? pick(STAGES, g("stage"), "Sprouting") : null;
+      const data = { name, contact: g("contact"), phone: g("phone"), email: g("email"), city: g("city"), nextAction: g("nextAction"), notes: g("notes"),
+        lac: g("lac"), district: g("district"), territory: g("territory"), ba: g("ba") };
+      if (has("type")) data.type = pick(ACC_TYPES, g("type"), "Other");
+      if (has("potential")) data.potential = pick(POTENTIAL, g("potential"), "Medium");
+      if (has("leadCr")) data.leadCr = crValue(g("leadCr"));
+      if (has("actualCr")) data.actualCr = crValue(g("actualCr"));
+      if (has("nextDate")) data.nextDate = toISO(g("nextDate"));
+      if (has("debut")) data.debut = /^(y|yes|true|1|debut)/i.test(g("debut"));
+      const stage = has("stage") ? pick(STAGES, g("stage"), "Sprouting") : null;
       const since = toISO(g("stageDate")) || D;
-      const ex = S.accounts.find((a) => a.owner === oid && !a.archived && a.name.toLowerCase() === name.toLowerCase());
+      // match: same LAC, else an account whose City / area is that LAC, else the same customer name
+      const mine = S.accounts.filter((a) => a.owner === oid && !a.archived);
+      const key = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const lacKey = key(data.lac);
+      const ex = (lacKey && (mine.find((a) => key(a.lac) === lacKey) || mine.find((a) => !a.lac && key(a.city) === lacKey)))
+        || mine.find((a) => a.name.toLowerCase() === name.toLowerCase());
       if (ex) {
+        if (ex.lac && lacKey && key(ex.lac) === lacKey) delete data.name; // keep the name the account already has
         for (const [k, v] of Object.entries(data)) if (v !== "" && v != null) ex[k] = v;
-        if (stage && stage !== ex.stage) setStage(ex, stage, D);
+        if (stage && STAGES.indexOf(stage) > STAGES.indexOf(ex.stage)) setStage(ex, stage, D); // imports only move a stage forward
+        else if (stage && stage !== ex.stage) res.keptStage++;
         ex.updatedAt = localStamp(); tally(res, oid, "updated");
       } else {
         S.accounts.push({ id: uid(), owner: oid, type: "Other", potential: "Medium", nextDate: "", ...data, stage: stage || "Sprouting",
@@ -912,6 +933,17 @@
 
   // ----- Master Plan (Reach) -----
   let mpPot = "all";
+  let mpView = "district"; // "district" groups each stage by district (LAC customers); "cards" shows every account
+  const DIST_ORDER = ["Kasargod", "Kasaragod", "Kannur", "Wayanad", "Kozhikode", "Calicut", "Malappuram", "Palakkad", "Thrissur", "Ernakulam", "Idukki",
+    "Kottayam", "Alappuzha", "Pathanamthitta", "Kollam", "Thiruvananthapuram"];
+  const distSort = (a, b) => (a === "Other") - (b === "Other") || ((DIST_ORDER.indexOf(a) + 1 || 99) - (DIST_ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
+  function territoryLine(o) {
+    const accs = S.accounts.filter((a) => (o === "all" || a.owner === o) && !a.archived && a.district);
+    if (!accs.length) return "";
+    const terr = [...new Set(accs.map((a) => a.territory).filter(Boolean))];
+    const ds = [...new Set(accs.map((a) => a.district))].sort(distSort);
+    return `<p class="small"><b>${terr.length ? esc(terr.join(" & ")) + " Kerala" : "Districts"}:</b> ${ds.map((d) => `${esc(d)} (${accs.filter((a) => a.district === d).length})`).join(" · ")} — ${accs.filter((a) => a.lac).length} LACs${accs.some((a) => a.debut) ? `, ${accs.filter((a) => a.debut).length} debut MLAs` : ""}</p>`;
+  }
   function master() {
     const r = reach(selOwner, D);
     const accs = r.accs.filter((a) => mpPot === "all" || a.potential === mpPot);
@@ -921,6 +953,7 @@
     <div class="card">
       <h2>Master Plan · ${showOwner ? "Team" : esc(ownerName(selOwner))}</h2>
       <p class="small muted">Pick high-potential customers from the SOM (Serviceable Obtainable Market) and move them from Sprouting to Ripening through regular visits and the LT Deck. LT qualified projects come from accounts in the later stages.</p>
+      ${territoryLine(selOwner)}
       <div class="funnel big">${STAGES.map((st) => `<div><span class="stage st${STAGES.indexOf(st)}">${st}</span><b>${r.byStage[st].length}</b><small>${STAGE_DEF[st]}</small></div>`).join("")}</div>
       <div class="tiles" style="margin-top:.8rem">
         <div class="tile"><div class="label">Accounts</div><div class="value">${r.accs.length}</div><div class="sub">${r.high.length} high potential</div></div>
@@ -940,6 +973,9 @@
       <label>Type<select id="a-type">${ACC_TYPES.map((x) => `<option>${x}</option>`).join("")}</select></label>
       <label>Key person<input id="a-contact" /></label>
       <label>City / area<input id="a-city" /></label>
+      <label>LAC (constituency)<input id="a-lac" /></label>
+      <label>District<input id="a-district" list="dist-list" /></label>
+      <datalist id="dist-list">${DIST_ORDER.filter((d) => d !== "Calicut" && d !== "Kasaragod").map((d) => `<option value="${d}">`).join("")}</datalist>
       <label>Potential<select id="a-pot">${POTENTIAL.map((x) => `<option>${x}</option>`).join("")}</select></label>
       <label>Stage<select id="a-stage">${STAGES.map((x) => `<option title="${STAGE_DEF[x]}">${x}</option>`).join("")}</select></label>
       <label>Next action<input id="a-next" /></label>
@@ -957,14 +993,22 @@
       ${importMsg.master ? `<p class="small">${esc(importMsg.master)}</p>` : ""}</div>
 
     <div class="card"><div class="row"><h2>Accounts by stage</h2><span class="spacer"></span>
+      ${accs.some((a) => a.district) ? `<label class="small">View <select id="a-view"><option value="district" ${mpView === "district" ? "selected" : ""}>Districts</option><option value="cards" ${mpView === "cards" ? "selected" : ""}>All account cards</option></select></label>` : ""}
       <label class="small">Potential <select id="a-filter">${[["all", "All"], ...POTENTIAL.map((x) => [x, x])].map(([v, l]) => `<option value="${v}" ${mpPot === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
       <div class="board">${STAGES.map((st, si) => { const xs = accs.filter((a) => a.stage === st).sort((a, b) => POTENTIAL.indexOf(a.potential) - POTENTIAL.indexOf(b.potential) || a.name.localeCompare(b.name));
+        if (mpView === "district" && accs.some((a) => a.district)) { // stage → districts with the number of LACs; tap a district for the MLA names
+          const ds = [...new Set(xs.map((a) => a.district || "Other"))].sort(distSort);
+          return `<div class="col"><div class="col-h st${si}"><b>${st}</b> <span>${xs.length}</span><small>${STAGE_DEF[st]}</small></div>
+            ${ds.map((d) => { const n = xs.filter((a) => (a.district || "Other") === d).length;
+              return `<button type="button" class="dist" data-dist="${esc(st)}|${esc(d)}"><span>${esc(d)}</span><b>${n}</b></button>`; }).join("") || `<p class="small muted">None</p>`}</div>`;
+        }
         return `<div class="col"><div class="col-h st${si}"><b>${st}</b> <span>${xs.length}</span><small>${STAGE_DEF[st]}</small></div>
         ${xs.map((a) => { const lt = lastTouch(a.id); const n = S.touches.filter((t) => t.accountId === a.id).length; const nDeck = S.touches.filter((t) => t.accountId === a.id && (t.deck || []).length).length;
           const stale = lt ? diffDays(D, lt) >= gap : diffDays(D, a.createdAt || D) >= gap;
           return `<div class="acc ${a.potential === "High" ? "hi" : ""}">
             <div class="row"><b>${esc(a.name)}</b><span class="spacer"></span><span class="small muted">${a.potential === "High" ? "★ High" : esc(a.potential)}</span></div>
-            <div class="small muted">${esc(a.type)}${a.city ? " · " + esc(a.city) : ""}${showOwner ? " · " + esc(ownerName(a.owner)) : ""}${a.contact ? "<br>" + esc(a.contact) : ""}</div>
+            ${a.lac ? `<div class="small"><b>${esc(a.lac)} LAC</b>${a.district ? " · " + esc(a.district) : ""}${a.debut ? " " + tag("na", "Debut MLA") : ""}${a.ba ? `<span class="muted"> · via ${esc(a.ba)}</span>` : ""}</div>` : ""}
+            <div class="small muted">${esc(a.type)}${a.city && a.city !== a.lac ? " · " + esc(a.city) : ""}${showOwner ? " · " + esc(ownerName(a.owner)) : ""}${a.contact ? "<br>" + esc(a.contact) : ""}</div>
             ${a.phone || a.email ? `<div class="small">${a.phone ? `<a href="tel:${esc(a.phone)}">${esc(a.phone)}</a>` : ""}${a.phone && a.email ? " · " : ""}${a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : ""}</div>` : ""}
             ${num(a.leadCr) || num(a.actualCr) ? `<div class="small">Lead ${cr(num(a.leadCr))}${num(a.actualCr) ? " · actual YTD " + cr(num(a.actualCr)) : ""}</div>` : ""}
             <div class="small">${a.stageDate ? diffDays(D, a.stageDate) + " d in stage · " : ""}${n} meeting(s), LT Deck in ${nDeck}</div>
@@ -984,6 +1028,11 @@
               <label>Lead value (Rs Cr)<input type="number" step="0.01" data-af="leadCr" value="${num(a.leadCr) || ""}" /></label>
               <label>Actual YTD (Rs Cr)<input type="number" step="0.01" data-af="actualCr" value="${num(a.actualCr) || ""}" /></label>
               <label>City / area<input data-af="city" value="${esc(a.city)}" /></label>
+              <label>LAC (constituency)<input data-af="lac" value="${esc(a.lac)}" /></label>
+              <label>District<input data-af="district" list="dist-list" value="${esc(a.district)}" /></label>
+              <label>Territory<input data-af="territory" value="${esc(a.territory)}" /></label>
+              <label>Business associate<input data-af="ba" value="${esc(a.ba)}" /></label>
+              <label>Debut MLA<select data-af="debut"><option value="">No</option><option value="yes" ${a.debut ? "selected" : ""}>Yes</option></select></label>
               <label>Potential<select data-af="potential">${POTENTIAL.map((x) => `<option ${x === a.potential ? "selected" : ""}>${x}</option>`).join("")}</select></label>
               <label>Owner<select data-af="owner">${ownerOpts(a.owner)}</select></label>
               <label>Next action<input data-af="nextAction" value="${esc(a.nextAction)}" /></label>
@@ -991,7 +1040,8 @@
               <label>Notes<input data-af="notes" value="${esc(a.notes)}" /></label></div>
               <button class="small" data-asave="${a.id}">Save</button></div>
           </div>`; }).join("") || `<p class="small muted">None</p>`}</div>`; }).join("")}</div>
-      <p class="small muted">Stage changes are dated so weekly and monthly movement can be measured. Meetings are logged in Huddle &amp; Close.</p>
+      <p class="small muted">${mpView === "district" && accs.some((a) => a.district) ? "Numbers are LACs (accounts) in each district at that stage – tap a district to see the MLAs. " : ""}Stage changes are dated so weekly and monthly movement can be measured. Meetings are logged in Huddle &amp; Close.</p>
+      <div id="dist-pop" class="modal" hidden></div>
     </div>`;
   }
   bind.master = () => {
@@ -1005,11 +1055,25 @@
     };
     $("#im-tpl").onclick = () => download("master-plan-template.csv", templateCsv(IMPORT_COLS), "text/csv");
     $("#a-filter").onchange = (e) => { mpPot = e.target.value; render(); };
+    if ($("#a-view")) $("#a-view").onchange = (e) => { mpView = e.target.value; render(); };
+    $$("[data-dist]").forEach((b) => b.onclick = () => {
+      const [st, d] = b.dataset.dist.split("|");
+      const list = reach(selOwner, D).accs.filter((a) => (mpPot === "all" || a.potential === mpPot) && a.stage === st && (a.district || "Other") === d)
+        .sort((a, b2) => (a.lac || a.name).localeCompare(b2.lac || b2.name));
+      const pop = $("#dist-pop");
+      pop.innerHTML = `<div class="modal-box" role="dialog" aria-label="${esc(st)} in ${esc(d)}">
+        <div class="row"><b>${stageChip(st)} ${esc(d)} · ${list.length} LAC${list.length === 1 ? "" : "s"}</b><span class="spacer"></span><button type="button" class="small secondary" id="pop-x">Close</button></div>
+        <ol class="mla-list">${list.map((a) => `<li><b>${esc(a.contact && a.lac ? a.contact : a.name)}</b>${a.lac ? ` <span class="muted small">${esc(a.lac)}</span>` : ""}${selOwner === "all" ? ` <span class="muted small">· ${esc(ownerName(a.owner))}</span>` : ""}</li>`).join("")}</ol>
+        <p class="small muted">Switch View to "All account cards" to move a stage or edit details.</p></div>`;
+      pop.hidden = false;
+      pop.onclick = (e) => { if (e.target === pop || e.target.id === "pop-x") pop.hidden = true; };
+    });
     $("#a-add").onclick = () => {
       const name = $("#a-name").value.trim(); if (!name) return toast("Enter the customer name");
       const ow = $("#a-owner").value;
       if (S.accounts.some((a) => a.owner === ow && !a.archived && a.name.toLowerCase() === name.toLowerCase())) return toast("Already in this Master Plan");
       S.accounts.push({ id: uid(), owner: ow, name, type: $("#a-type").value, contact: $("#a-contact").value.trim(), city: $("#a-city").value.trim(),
+        lac: $("#a-lac").value.trim(), district: $("#a-district").value.trim(),
         potential: $("#a-pot").value, stage: $("#a-stage").value, stageDate: D, history: [], createdAt: D, updatedAt: localStamp(),
         nextAction: $("#a-next").value.trim(), nextDate: $("#a-nextd").value, notes: "" });
       save(); toast("Account added"); render();
@@ -1019,7 +1083,7 @@
       if (i < 0 || i >= STAGES.length) return; setStage(a, STAGES[i], D); save(); toast(`${a.name} → ${STAGES[i]}`); render(); });
     $$("[data-aedit]").forEach((b) => b.onclick = () => { const el = $("#ae-" + b.dataset.aedit); el.hidden = !el.hidden; });
     $$("[data-asave]").forEach((b) => b.onclick = () => { const a = A(b.dataset.asave); const box = $("#ae-" + a.id);
-      $$("[data-af]", box).forEach((i) => { a[i.dataset.af] = i.type === "number" ? num(i.value) : i.value.trim(); }); a.updatedAt = localStamp(); save(); toast("Saved"); render(); });
+      $$("[data-af]", box).forEach((i) => { a[i.dataset.af] = i.dataset.af === "debut" ? i.value === "yes" : i.type === "number" ? num(i.value) : i.value.trim(); }); a.updatedAt = localStamp(); save(); toast("Saved"); render(); });
     $$("[data-adel]").forEach((b) => b.onclick = () => { const a = A(b.dataset.adel);
       if (!confirm(`Remove ${a.name} from the Master Plan? Its meeting history is kept.`)) return; a.archived = true; a.updatedAt = localStamp(); save(); render(); });
   };
@@ -1364,7 +1428,7 @@
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const rows = [["Owner", ...IMPORT_COLS.map(([, l]) => l), "Last met", "Meetings", "With LT Deck"].join(",")];
       for (const a of S.accounts.filter((a) => !a.archived)) { const ts = S.touches.filter((t) => t.accountId === a.id);
-        rows.push([ownerName(a.owner), ...IMPORT_COLS.map(([f]) => f === "leadCr" || f === "actualCr" ? (num(a[f]) || "") : a[f]), lastTouch(a.id), ts.length, ts.filter((t) => (t.deck || []).length).length].map(q).join(",")); }
+        rows.push([ownerName(a.owner), ...IMPORT_COLS.map(([f]) => f === "leadCr" || f === "actualCr" ? (num(a[f]) || "") : f === "debut" ? (a.debut ? "Yes" : "") : a[f]), lastTouch(a.id), ts.length, ts.filter((t) => (t.deck || []).length).length].map(q).join(",")); }
       rows.push("", ["Date", "Owner", "Account", "Meeting", "LT Deck shown", "Stage before", "Stage after", "New project", "Outcome"].join(","));
       for (const t of [...S.touches].sort((a, b) => a.date.localeCompare(b.date))) rows.push([t.date, ownerName(t.owner), accName(t.accountId), t.type, deckTxt(t.deck), t.stageFrom, t.stageTo, t.newProject ? "yes" : "", t.outcome].map(q).join(","));
       download(`po-tracker-master-plan-${todayStr()}.csv`, rows.join("\n"), "text/csv");

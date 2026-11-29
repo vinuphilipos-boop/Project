@@ -139,3 +139,13 @@ button:disabled { opacity: .35; cursor: default; }
 .stars { color: #b07a00; letter-spacing: 1px; font-size: 1.05rem; white-space: nowrap; }
 .saydo { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; border-radius: 8px; padding: .5rem .8rem; margin-bottom: .5rem; border: 1px solid var(--line); }
 .saydo.g { background: #e5f6e5; border-color: var(--good); } .saydo.a { background: #fff5dc; border-color: var(--warn); } .saydo.r { background: #fbe6e6; border-color: var(--crit); }
+
+/* Master Plan: stage → district counts and the MLA pop-up */
+button.dist { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: .35rem;
+  background: #fff; color: var(--ink); border: 1px solid var(--line); text-align: left; }
+button.dist b { background: var(--brand); color: #fff; border-radius: 999px; padding: 0 .55rem; min-width: 1.8rem; text-align: center; }
+button.dist:hover { border-color: var(--brand); opacity: 1; }
+.modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: flex-start; justify-content: center; padding: 8vh 1rem 1rem; z-index: 20; }
+.modal-box { background: #fff; border-radius: 12px; padding: 1rem; width: min(440px, 100%); max-height: 80vh; overflow: auto; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.mla-list { margin: .6rem 0; padding-left: 1.4rem; }
+.mla-list li { padding: .25rem 0; border-bottom: 1px solid #eef0f2; }
