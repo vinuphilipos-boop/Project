@@ -933,6 +933,7 @@
 
   // ----- Master Plan (Reach) -----
   let mpPot = "all";
+  let distPop = null; // {st, d} of the district pop-up to keep open after a stage move
   let mpView = "district"; // "district" groups each stage by district (LAC customers); "cards" shows every account
   const DIST_ORDER = ["Kasargod", "Kasaragod", "Kannur", "Wayanad", "Kozhikode", "Calicut", "Malappuram", "Palakkad", "Thrissur", "Ernakulam", "Idukki",
     "Kottayam", "Alappuzha", "Pathanamthitta", "Kollam", "Thiruvananthapuram"];
@@ -1055,19 +1056,30 @@
     };
     $("#im-tpl").onclick = () => download("master-plan-template.csv", templateCsv(IMPORT_COLS), "text/csv");
     $("#a-filter").onchange = (e) => { mpPot = e.target.value; render(); };
-    if ($("#a-view")) $("#a-view").onchange = (e) => { mpView = e.target.value; render(); };
-    $$("[data-dist]").forEach((b) => b.onclick = () => {
-      const [st, d] = b.dataset.dist.split("|");
+    if ($("#a-view")) $("#a-view").onchange = (e) => { mpView = e.target.value; distPop = null; render(); };
+    // District pop-up: MLA names in that stage and district, each with buttons to move the account a stage back or forward
+    const openDistPop = (st, d) => {
       const list = reach(selOwner, D).accs.filter((a) => (mpPot === "all" || a.potential === mpPot) && a.stage === st && (a.district || "Other") === d)
         .sort((a, b2) => (a.lac || a.name).localeCompare(b2.lac || b2.name));
-      const pop = $("#dist-pop");
+      const si = STAGES.indexOf(st);
+      const pop = $("#dist-pop"); distPop = { st, d, owner: selOwner };
       pop.innerHTML = `<div class="modal-box" role="dialog" aria-label="${esc(st)} in ${esc(d)}">
         <div class="row"><b>${stageChip(st)} ${esc(d)} · ${list.length} LAC${list.length === 1 ? "" : "s"}</b><span class="spacer"></span><button type="button" class="small secondary" id="pop-x">Close</button></div>
-        <ol class="mla-list">${list.map((a) => `<li><b>${esc(a.contact && a.lac ? a.contact : a.name)}</b>${a.lac ? ` <span class="muted small">${esc(a.lac)}</span>` : ""}${selOwner === "all" ? ` <span class="muted small">· ${esc(ownerName(a.owner))}</span>` : ""}</li>`).join("")}</ol>
-        <p class="small muted">Switch View to "All account cards" to move a stage or edit details.</p></div>`;
+        ${list.length ? `<ol class="mla-list">${list.map((a) => `<li><div class="mla-row"><div><b>${esc(a.contact && a.lac ? a.contact : a.name)}</b>${a.lac ? ` <span class="muted small">${esc(a.lac)}</span>` : ""}${selOwner === "all" ? ` <span class="muted small">· ${esc(ownerName(a.owner))}</span>` : ""}</div>
+          <div class="mla-moves">${si > 0 ? `<button type="button" class="small secondary" data-pmv="${a.id}|-1" title="Move back to ${STAGES[si - 1]}">◀ ${STAGES[si - 1]}</button>` : ""}${si < STAGES.length - 1 ? `<button type="button" class="small" data-pmv="${a.id}|1" title="Move to ${STAGES[si + 1]}">${STAGES[si + 1]} ▶</button>` : ""}</div></div></li>`).join("")}</ol>`
+          : `<p class="small muted">No more LACs here at this stage.</p>`}
+        <p class="small muted">Moves are dated and count towards stage moves this week. Use View "All account cards" to edit details.</p></div>`;
       pop.hidden = false;
-      pop.onclick = (e) => { if (e.target === pop || e.target.id === "pop-x") pop.hidden = true; };
-    });
+      pop.onclick = (e) => {
+        if (e.target === pop || e.target.id === "pop-x") { pop.hidden = true; distPop = null; return; }
+        const mv = e.target.closest("[data-pmv]"); if (!mv) return;
+        const [id, dir] = mv.dataset.pmv.split("|"); const a = S.accounts.find((x) => x.id === id); const to = STAGES[STAGES.indexOf(a.stage) + Number(dir)];
+        if (!to) return;
+        setStage(a, to, D); save(); toast(`${a.contact && a.lac ? a.contact : a.name} → ${to}`); render(); // render() reopens this pop-up with fresh counts
+      };
+    };
+    $$("[data-dist]").forEach((b) => b.onclick = () => { const [st, d] = b.dataset.dist.split("|"); openDistPop(st, d); });
+    if (distPop && distPop.owner === selOwner && $("#dist-pop")) openDistPop(distPop.st, distPop.d); else distPop = null;
     $("#a-add").onclick = () => {
       const name = $("#a-name").value.trim(); if (!name) return toast("Enter the customer name");
       const ow = $("#a-owner").value;
@@ -1447,7 +1459,7 @@
   // ---------- boot ----------
   $("#as-of").min = PERIOD.start; $("#as-of").max = PERIOD.end;
   $("#as-of").onchange = (e) => { if (e.target.value) { D = clampD(e.target.value); render(); } };
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", () => { distPop = null; render(); });
   render();
 
   let deferred;
