@@ -52,7 +52,7 @@
         owner("santhosh", "Santhosh Kumar"),
         owner("mithunn", "Mithunn Kumar"),
       ],
-      daily: {}, accounts: [], touches: [], projects: [], orders: [], dues: [], subs: [], ethics: [], reviews: {}, snapshots: {}, checks: {},
+      daily: {}, syncLog: {}, deleted: [], accounts: [], touches: [], projects: [], orders: [], dues: [], subs: [], ethics: [], reviews: {}, snapshots: {}, checks: {},
     };
   }
   // Version 1 tracked the whole FY with the old targets. Version 2 keeps all logged data but limits
@@ -84,14 +84,29 @@
       if (d && d.version === 3) {
         const def = defaults();
         d.settings = { ...def.settings, ...d.settings, bands: { ...def.settings.bands, ...(d.settings || {}).bands } };
-        for (const k of ["daily", "reviews", "snapshots", "checks"]) d[k] = d[k] || {};
+        for (const k of ["daily", "reviews", "snapshots", "checks", "syncLog"]) d[k] = d[k] || {};
+        d.deleted = (d.deleted || []).filter((t) => t._t > new Date(Date.now() - 120 * 864e5).toISOString()); // keep 4 months
         for (const k of ["accounts", "touches", "projects", "orders", "dues", "subs", "ethics"]) d[k] = d[k] || [];
         return d;
       }
     } catch (e) { /* fall through */ }
     return defaults();
   }
-  const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+  // Sync support: records of these collections (and daily entries) are stamped with _t when they change,
+  // and deletions are remembered in S.deleted, so two phones can merge "newest wins" record by record.
+  const SYNC_COLS = ["accounts", "touches", "projects", "orders", "dues", "subs"];
+  let stampCache = null;
+  function stampChanges(initOnly) {
+    const now = new Date().toISOString(); const cur = {};
+    const strip = (r) => { const { _t, ...x } = r; return JSON.stringify(x); };
+    const look = (k, r, owner) => { const js = strip(r); cur[k] = { js, owner }; if (!initOnly && stampCache && (!stampCache[k] || stampCache[k].js !== js)) r._t = now; };
+    for (const c of SYNC_COLS) for (const r of S[c] || []) look(c + "|" + r.id, r, r.owner);
+    for (const d of Object.keys(S.daily || {})) for (const o of Object.keys(S.daily[d])) look(`daily|${d}|${o}`, S.daily[d][o], o);
+    if (!initOnly && stampCache) for (const k of Object.keys(stampCache)) if (!cur[k]) (S.deleted = S.deleted || []).push({ k, owner: stampCache[k].owner, _t: now });
+    stampCache = cur;
+  }
+  const save = () => { stampChanges(false); localStorage.setItem(KEY, JSON.stringify(S)); };
+  const saveMerged = () => { stampChanges(true); localStorage.setItem(KEY, JSON.stringify(S)); }; // after a merge: keep incoming _t
 
   // ---------- helpers ----------
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -111,6 +126,10 @@
   const owner = (id) => S.owners.find((o) => o.id === id);
   const ownerName = (id) => (owner(id) || { name: id }).name;
   const members = () => S.owners.filter((o) => !o.isHead);
+  // A phone set up for a sales officer shows only that officer's module; the Head's phone (default) shows everyone.
+  const isOfficer = () => S.settings.role === "officer";
+  const me = () => S.settings.deviceOwner || "head";
+  const team = () => (isOfficer() ? S.owners.filter((o) => o.id === me()) : S.owners);
   const chip = (st, extra = "") => `<span class="chip ${st}">${STATUS_TXT[st]}</span>${extra ? `<span class="cell-val">${extra}</span>` : ""}`;
   const tag = (st, text) => `<span class="chip ${st}">${esc(text)}</span>`; // status chip with its own label
   const worst = (arr) => arr.reduce((w, s) => (RANK[s] > RANK[w] ? s : w), "na");
@@ -118,6 +137,7 @@
 
   // Load after the helpers above exist (migrate() uses num()).
   let S = load();
+  stampChanges(true);
   save();
 
   function isWork(s) {
@@ -287,7 +307,7 @@
   function snapshot(D) {
     if (D !== todayStr()) return;
     S.snapshots[D] = S.snapshots[D] || {};
-    for (const ow of S.owners) S.snapshots[D][ow.id] = metrics(ow.id, D).st;
+    for (const ow of team()) S.snapshots[D][ow.id] = metrics(ow.id, D).st;
     save();
   }
   function escalation(o, D, m) {
@@ -312,7 +332,7 @@
 
   function flagsFor(D) {
     const out = []; const B = S.settings.bands;
-    for (const ow of S.owners) {
+    for (const ow of team()) {
       const m = metrics(ow.id, D); const n = ow.name;
       if (isWork(D) && !m.closedToday) out.push(["a", `${n}: evening close for ${fmtD(D)} not submitted yet`]);
       if (isWork(D) && D >= S.settings.sayDoStart) {
@@ -338,7 +358,7 @@
     }
     // Head's joint visit commitment
     const wk = weekStart(D);
-    for (const mb of members()) {
+    for (const mb of isOfficer() ? [] : members()) {
       const jv = jointVisits(mb.id, wk, D);
       const dayIdx = workDaysBetween(wk, D);
       if (dayIdx >= 4 && jv < S.settings.jointPerWeek) out.push(["a", `Head: only ${jv} of ${S.settings.jointPerWeek} joint visits with ${mb.name} this week`]);
@@ -357,11 +377,16 @@
   const clampD = (d) => (d < PERIOD.start ? PERIOD.start : d > PERIOD.end ? PERIOD.end : d);
   let D = clampD(todayStr());
   let selOwner = S.settings.deviceOwner || "head";
-  const views = { dashboard, daily, master, pipeline, orders, dues, subs, review, ethics, settings };
+  const views = { dashboard, daily, master, pipeline, orders, dues, subs, review, ethics, sync, settings };
 
+  const OFFICER_HIDDEN = ["ethics"];
   function render() {
     stCache = {};
-    const tab = (location.hash || "#dashboard").slice(1);
+    if (isOfficer()) selOwner = me();
+    let tab = (location.hash || "#dashboard").slice(1);
+    if (isOfficer() && OFFICER_HIDDEN.includes(tab)) tab = "dashboard";
+    $$("nav#tabs a").forEach((a) => { a.hidden = isOfficer() && OFFICER_HIDDEN.includes(a.getAttribute("href").slice(1)); });
+    $("#role-badge").innerHTML = isOfficer() ? `<span class="role">Sales officer module · ${esc(ownerName(me()))}</span>` : "";
     const fn = views[tab] || dashboard;
     $$("nav#tabs a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + (views[tab] ? tab : "dashboard")));
     $("#as-of").value = D;
@@ -370,24 +395,26 @@
   }
   const bind = {};
   function ownerTabs(includeAll = false) {
+    if (isOfficer()) return "";
     const list = (includeAll ? [{ id: "all", name: "All" }] : []).concat(S.owners);
     return `<div class="owner-tabs no-print">${list.map((o) => `<button type="button" data-owner="${o.id}" class="${o.id === selOwner ? "on" : ""}">${esc(o.name)}</button>`).join("")}</div>`;
   }
   function bindOwnerTabs() { $$("[data-owner]").forEach((b) => b.onclick = () => { selOwner = b.dataset.owner; render(); }); }
-  const ownerOpts = (sel) => S.owners.map((o) => `<option value="${o.id}" ${o.id === sel ? "selected" : ""}>${esc(o.name)}</option>`).join("");
+  const ownerOpts = (sel) => team().map((o) => `<option value="${o.id}" ${o.id === sel ? "selected" : ""}>${esc(o.name)}</option>`).join("");
 
   // ----- Scorecard -----
   function dashboard() {
     snapshot(D);
-    const Q = quarter(D); const ms = Object.fromEntries(S.owners.map((o) => [o.id, metrics(o.id, D)]));
-    const teamEff = S.owners.reduce((t, o) => t + ms[o.id].eff, 0); const teamBooked = S.owners.reduce((t, o) => t + ms[o.id].booked, 0);
-    const teamAnnual = S.owners.reduce((t, o) => t + num(o.annual), 0);
-    const teamFY = S.owners.reduce((t, o) => t + PERIOD.qs.reduce((u, q) => u + (qBounds(Q.fy, q).start <= D ? bookedInQuarter(o.id, Q.fy, q, D) : 0), 0), 0);
-    const teamPipe = S.owners.reduce((t, o) => t + ms[o.id].pipe, 0); const teamRem = S.owners.reduce((t, o) => t + ms[o.id].remaining, 0);
-    const teamOver = S.owners.reduce((t, o) => t + ms[o.id].overdueAmt, 0);
-    const proRataTeam = S.owners.reduce((t, o) => t + ms[o.id].proRata, 0);
+    const T = team();
+    const Q = quarter(D); const ms = Object.fromEntries(T.map((o) => [o.id, metrics(o.id, D)]));
+    const teamEff = T.reduce((t, o) => t + ms[o.id].eff, 0); const teamBooked = T.reduce((t, o) => t + ms[o.id].booked, 0);
+    const teamAnnual = T.reduce((t, o) => t + num(o.annual), 0);
+    const teamFY = T.reduce((t, o) => t + PERIOD.qs.reduce((u, q) => u + (qBounds(Q.fy, q).start <= D ? bookedInQuarter(o.id, Q.fy, q, D) : 0), 0), 0);
+    const teamPipe = T.reduce((t, o) => t + ms[o.id].pipe, 0); const teamRem = T.reduce((t, o) => t + ms[o.id].remaining, 0);
+    const teamOver = T.reduce((t, o) => t + ms[o.id].overdueAmt, 0);
+    const proRataTeam = T.reduce((t, o) => t + ms[o.id].proRata, 0);
     const flags = flagsFor(D);
-    const openingsMissing = S.owners.every((o) => !num(o.opening[2])) && !S.orders.some((x) => x.date < S.settings.trackerStart);
+    const openingsMissing = !isOfficer() && S.owners.every((o) => !num(o.opening[2])) && !S.orders.some((x) => x.date < S.settings.trackerStart);
     const checkTime = S.checks[D];
     const wk = weekStart(D);
 
@@ -398,14 +425,14 @@
       <div class="tile"><div class="label">Team booking · ${PERIOD.label}</div><div class="value">${cr(teamFY)}</div><div class="sub">of ${cr(teamAnnual)} target · ${pct(teamFY / teamAnnual * 100)}</div></div>
       <div class="tile"><div class="label">Qualified pipeline</div><div class="value">${cr(teamPipe)}</div><div class="sub">${teamRem > 0 ? (teamPipe / teamRem).toFixed(1) + "× remaining (need 5×)" : "target met"}</div></div>
       <div class="tile"><div class="label">Overdue collections</div><div class="value">${cr(teamOver)}</div><div class="sub">as of ${fmtD(D)}</div></div>
-      <div class="tile"><div class="label">Working days left in ${Q.label}</div><div class="value">${ms.head.wdLeft}</div><div class="sub">of ${ms.head.wdTotal}</div></div>
+      <div class="tile"><div class="label">Working days left in ${Q.label}</div><div class="value">${ms[T[0].id].wdLeft}</div><div class="sub">of ${ms[T[0].id].wdTotal}</div></div>
     </div>
 
     <div class="card">
       <div class="row"><h2>Daily scorecard · ${fmtDay(D)}</h2><span class="spacer"></span><span class="small muted">Green keep going · Amber fix this week · Red Head steps in</span></div>
       <div class="table-wrap"><table>
         <thead><tr><th>Owner</th>${IND.map(([, l]) => `<th>${l}</th>`).join("")}<th>Escalation</th><th>Last 12 working days</th></tr></thead>
-        <tbody>${S.owners.map((o) => {
+        <tbody>${T.map((o) => {
           const m = ms[o.id]; const e = escalation(o.id, D, m);
           const days = prevWorkDays(D, 12).reverse();
           return `<tr>
@@ -425,23 +452,23 @@
 
     <div class="grid">
       <div class="card">
-        <div class="row"><h2>Captain's check · reds for tomorrow's huddle</h2></div>
+        <div class="row"><h2>${isOfficer() ? "My reds and ambers for tomorrow's huddle" : "Captain's check · reds for tomorrow's huddle"}</h2></div>
         ${checkTime ? `<div class="banner ${checkTime.slice(11, 16) <= "19:00" ? "g" : ""}">Reviewed at ${checkTime.slice(11, 16)}${checkTime.slice(11, 16) > "19:00" ? " (after 7:00 pm)" : ""}</div>` : ""}
         ${flags.length ? `<ul class="flags">${flags.sort((a, b) => RANK[b[0]] - RANK[a[0]]).map(([s, t]) => `<li class="${s}"><b>${s === "r" ? "RED" : "AMBER"}</b> · ${esc(t)}</li>`).join("")}</ul>` : `<p>All clear.</p>`}
-        <button id="do-check" type="button">Mark today's review done</button>
+        ${isOfficer() ? "" : `<button id="do-check" type="button">Mark today's review done</button>`}
       </div>
-      <div class="card">
+      ${isOfficer() ? "" : `<div class="card">
         <h2>My commitments · week of ${fmtD(wk)}</h2>
         <table><thead><tr><th>Joint visits with</th><th class="num">This week</th><th>Status</th></tr></thead><tbody>
         ${members().map((mb) => { const n = jointVisits(mb.id, wk, D); const st = n >= S.settings.jointPerWeek ? "g" : workDaysBetween(wk, D) >= 4 ? "r" : "a";
           return `<tr><td>${esc(mb.name)}</td><td class="num">${n} / ${S.settings.jointPerWeek}</td><td>${chip(st)}</td></tr>`; }).join("")}
         </tbody></table>
         <p class="small muted">Logged in the Head's evening close. Also: every negotiation pre-agreed (price floor, terms, competitor counter) and overdue private customers called daily.</p>
-      </div>
+      </div>`}
     </div>
 
     <h2>Your quarter in numbers · ${Q.label}</h2>
-    <div class="grid">${S.owners.map((o) => ownerCard(o, ms[o.id])).join("")}</div>`;
+    <div class="grid">${T.map((o) => ownerCard(o, ms[o.id])).join("")}</div>`;
   }
   function ownerCard(o, m) {
     const meter = (v, t, mark) => `<div class="meter"><span style="width:${Math.min(100, t > 0 ? v / t * 100 : 100)}%"></span>${mark != null ? `<i style="left:${Math.min(100, mark)}%" title="pro-rata today"></i>` : ""}</div>`;
@@ -465,6 +492,7 @@
     </div>`;
   }
   bind.dashboard = () => {
+    if (!$("#do-check")) return;
     $("#do-check").onclick = () => { const n = new Date(); S.checks[D] = `${D}T${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; save(); render(); };
   };
 
@@ -601,16 +629,17 @@
       <div class="row" style="margin-top:.6rem">
         <button id="save-close" type="button">Save evening close</button>
         <button id="share-close" type="button" class="secondary">Send as message</button>
+        ${isOfficer() ? `<button id="share-full" type="button" class="secondary">Send full update to ${esc(ownerName((S.owners.find((x) => x.isHead) || {}).id))}</button>` : ""}
         ${e.closedAt ? `<span class="small ${e.closedAt.slice(11, 16) > "18:30" ? "" : "muted"}">Closed ${e.closedAt.slice(11, 16)}${e.closedAt.slice(11, 16) > "18:30" ? " – after 6:30 pm" : ""}</span>` : ""}
       </div>
     </div>
 
-    <div class="card no-print">
+    ${isOfficer() ? "" : `<div class="card no-print">
       <h2>Import a team member's evening close</h2>
       <p class="small muted">Team members using the app on their own phones tap <b>Send as message</b>. Paste the whole message here to load their close, meetings, new Master Plan accounts and orders.</p>
       <textarea id="imp-text" placeholder="Paste message…"></textarea>
       <button id="imp-btn" type="button">Import</button>
-    </div>`;
+    </div>`}`;
   }
   function closeText(d, o) {
     const e = S.daily[d]?.[o] || {}; const ord = S.orders.filter((x) => x.owner === o && x.date === d);
@@ -702,7 +731,8 @@
       if (navigator.share) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === "AbortError") return; } }
       try { await navigator.clipboard.writeText(text); toast("Copied – paste into WhatsApp"); } catch { window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank"); }
     };
-    $("#imp-btn").onclick = () => {
+    if ($("#share-full")) $("#share-full").onclick = async () => { saveHuddle(false); saveClose(); await sendUpdate(me()); };
+    if ($("#imp-btn")) $("#imp-btn").onclick = () => {
       const m = $("#imp-text").value.match(/#POT1:([A-Za-z0-9+/=]+)/);
       if (!m) return toast("No tracker code found in the message");
       try {
@@ -803,8 +833,8 @@
     return textArea.value.trim() ? [textArea.value] : [];
   }
   function templateCsv(cols) { return "﻿" + ["Owner", ...cols.map(([, l]) => l)].map((h) => `"${h}"`).join(",") + "\n"; }
-  const importMsg = { master: "", pipeline: "" };
-  const importOwnerOpts = (sel) => `<option value="*" ${sel === "*" ? "selected" : ""}>Owner column in the file (whole team)</option>${ownerOpts(sel)}`;
+  const importMsg = { master: "", pipeline: "", sync: "" };
+  const importOwnerOpts = (sel) => isOfficer() ? ownerOpts(me()) : `<option value="*" ${sel === "*" ? "selected" : ""}>Owner column in the file (whole team)</option>${ownerOpts(sel)}`;
 
   function importAccounts(text, ownerId) {
     const rows = parseRows(text.replace(/^﻿/, ""));
@@ -964,7 +994,7 @@
       </div>
       <p class="small">LT Deck content shown (30 days): ${DECK.map(([k, l]) => `${l} <b>${r.deckItems[k]}</b>`).join(" · ")}</p>
       ${showOwner ? `<div class="table-wrap"><table class="small"><thead><tr><th>Owner</th>${STAGES.map((st) => `<th class="num">${st}</th>`).join("")}<th class="num">Total</th><th class="num">Moves (30 d)</th><th class="num">Not met ${gap}+ d</th><th class="num">LT Deck use</th></tr></thead><tbody>
-        ${S.owners.map((o) => { const x = reach(o.id, D); return `<tr><td>${esc(o.name)}</td>${STAGES.map((st) => `<td class="num">${x.byStage[st].length}</td>`).join("")}<td class="num"><b>${x.accs.length}</b></td><td class="num">${x.movesMonth}</td><td class="num">${x.untouched.length}</td><td class="num">${pct(x.deck30)}</td></tr>`; }).join("")}
+        ${team().map((o) => { const x = reach(o.id, D); return `<tr><td>${esc(o.name)}</td>${STAGES.map((st) => `<td class="num">${x.byStage[st].length}</td>`).join("")}<td class="num"><b>${x.accs.length}</b></td><td class="num">${x.movesMonth}</td><td class="num">${x.untouched.length}</td><td class="num">${pct(x.deck30)}</td></tr>`; }).join("")}
       </tbody></table></div>` : ""}
     </div>
 
@@ -1214,7 +1244,7 @@
       <label>Value (Rs Cr)<input id="o-val" type="number" step="0.01" min="0" /></label><button id="o-add" type="button">Add</button></div></div>
     <div class="card"><h2>Orders by sales officer · ${Q.label}</h2>
       <div class="table-wrap"><table><thead><tr><th>Owner</th><th class="num">Orders this quarter</th><th class="num">Value this quarter</th><th class="num">Booked incl. opening</th><th class="num">Quarter target</th><th class="num">From SPELT import</th><th class="num">Q3+Q4 booked</th></tr></thead><tbody>
-      ${S.owners.map((o) => { const qo = S.orders.filter((x) => x.owner === o.id && x.date >= Q.start && x.date <= Q.end); const m = metrics(o.id, D);
+      ${team().map((o) => { const qo = S.orders.filter((x) => x.owner === o.id && x.date >= Q.start && x.date <= Q.end); const m = metrics(o.id, D);
         const h2 = PERIOD.qs.reduce((t, q) => t + bookedInQuarter(o.id, Q.fy, q, PERIOD.end), 0);
         return `<tr><td>${esc(o.name)}</td><td class="num">${qo.length}</td><td class="num">${cr(sumV(qo))}</td><td class="num"><b>${cr(m.booked)}</b></td><td class="num">${cr(m.eff)}</td><td class="num">${qo.filter((x) => x.source === "import").length}</td><td class="num">${cr(h2)} of ${cr(num(o.annual))}</td></tr>`; }).join("")}
       </tbody></table></div></div>
@@ -1303,7 +1333,7 @@
     const asOf = D < wkEnd ? D : wkEnd;
     return `<div class="card"><div class="row"><h2>Saturday shortfall review · week ${fmtD(wk)} – ${fmtD(wkEnd)}</h2><span class="spacer"></span><button id="r-print" type="button" class="secondary">Print / PDF</button></div>
       <p class="small muted">Numbers as of ${fmtDay(asOf)}. Every gap gets a named fix before Monday.</p></div>
-    ${S.owners.map((o) => { const m = metrics(o.id, asOf); const r = R[o.id] = R[o.id] || {};
+    ${team().map((o) => { const m = metrics(o.id, asOf); const r = R[o.id] = R[o.id] || {};
       const moves = S.projects.filter((p) => p.owner === o.id && p.stageDate >= wk && p.stageDate <= asOf && p.createdAt !== p.stageDate).length;
       const visitTarget = 4 * workDaysBetween(wk, wkEnd);
       const rows = [
@@ -1363,10 +1393,163 @@
     $$("[data-edel]").forEach((b) => b.onclick = () => { if (confirm("Delete?")) { S.ethics = S.ethics.filter((x) => x.id !== b.dataset.edel); save(); render(); } });
   };
 
+  // ----- Sync (WhatsApp files): the Head's phone is the master copy -----
+  const headId = () => (S.owners.find((o) => o.isHead) || {}).id;
+  const SETTINGS_SHARED = ["trackerStart", "workDays", "holidays", "bands", "jointPerWeek", "stuckDays", "touchGapDays", "sayDoStart"];
+  function buildSync(oid, setup) {
+    const data = {}; for (const c of SYNC_COLS) data[c] = S[c].filter((r) => r.owner === oid);
+    const daily = {}; for (const d of Object.keys(S.daily)) if (S.daily[d][oid]) daily[d] = S.daily[d][oid];
+    const p = { poTrackerSync: 1, owner: oid, from: me(), fromRole: isOfficer() ? "officer" : "head", at: new Date().toISOString(),
+      data, daily, deleted: (S.deleted || []).filter((t) => t.owner === oid) };
+    if (!isOfficer()) { p.ownerInfo = owner(oid); p.settings = Object.fromEntries(SETTINGS_SHARED.map((k) => [k, S.settings[k]])); if (setup) p.setup = true; }
+    return p;
+  }
+  async function shareFile(name, text, title) {
+    const file = new File([text], name, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title }); return "shared"; } catch (e) { if (e.name === "AbortError") return "cancelled"; }
+    }
+    download(name, text, "application/json"); return "downloaded";
+  }
+  async function sendUpdate(oid, setup) {
+    const p = buildSync(oid, setup); const n = SYNC_COLS.reduce((t, c) => t + p.data[c].length, 0) + Object.keys(p.daily).length;
+    const who = oid === me() ? "my" : ownerName(oid).split(" ")[0];
+    const name = `po-${setup ? "setup" : "update"}-${who.toLowerCase()}-${todayStr()}.json`;
+    const how = await shareFile(name, JSON.stringify(p), setup ? `PO Tracker setup for ${ownerName(oid)}` : `PO Tracker update – ${ownerName(oid)}`);
+    if (how === "cancelled") return;
+    S.syncLog[oid] = { ...(S.syncLog[oid] || {}), sent: p.at, sentN: n }; save();
+    toast(how === "shared" ? `Sent ${n} records – choose WhatsApp and the person` : `Saved ${name} – attach it in WhatsApp`); render();
+  }
+  function applySync(p) {
+    if (!p || p.poTrackerSync !== 1 || !owner(p.owner)) throw new Error("This is not a PO Tracker update file.");
+    const oid = p.owner;
+    if (isOfficer()) {
+      if (oid !== me()) throw new Error(`This update is for ${ownerName(oid)}, not for this phone.`);
+      if (p.fromRole !== "head") throw new Error("Only your manager's updates can be imported here.");
+    } else {
+      if (p.setup) throw new Error("This is a phone set-up file – open it on the sales officer's phone.");
+      if (oid === me()) throw new Error("This update came from your own phone.");
+    }
+    const res = { added: 0, updated: 0, removed: 0 };
+    const tomb = new Set((S.deleted || []).filter((t) => t.owner === oid).map((t) => t.k));
+    for (const c of SYNC_COLS) for (const r of (p.data && p.data[c]) || []) {
+      if (r.owner !== oid) continue; // an update can only change that person's own records
+      const i = S[c].findIndex((x) => x.id === r.id);
+      if (i < 0) { if (!tomb.has(c + "|" + r.id)) { S[c].push(r); res.added++; } }
+      else if ((r._t || "") > (S[c][i]._t || "")) { S[c][i] = r; res.updated++; }
+    }
+    for (const [d, e] of Object.entries(p.daily || {})) {
+      S.daily[d] = S.daily[d] || {}; const cur = S.daily[d][oid];
+      if (!cur) { S.daily[d][oid] = e; res.added++; } else if ((e._t || "") > (cur._t || "")) { S.daily[d][oid] = e; res.updated++; }
+    }
+    for (const t of p.deleted || []) {
+      if (t.owner !== oid) continue;
+      const [c, ...rest] = t.k.split("|");
+      if (c === "daily") { const [d, o] = rest; const cur = S.daily[d] && S.daily[d][o]; if (cur && (cur._t || "") <= t._t) { delete S.daily[d][o]; res.removed++; } }
+      else if (SYNC_COLS.includes(c)) { const i = S[c].findIndex((x) => x.id === rest.join("|")); if (i >= 0 && (S[c][i]._t || "") <= t._t) { S[c].splice(i, 1); res.removed++; } }
+      if (!(S.deleted || []).some((x) => x.k === t.k)) (S.deleted = S.deleted || []).push(t);
+    }
+    if (p.fromRole === "head" && p.ownerInfo) { // targets and shared settings come from the Head
+      const o = owner(oid); for (const k of ["name", "annual", "q", "opening", "aovLakh"]) if (p.ownerInfo[k] != null) o[k] = p.ownerInfo[k];
+      for (const [k, v] of Object.entries(p.settings || {})) if (v != null) S.settings[k] = v;
+    }
+    S.syncLog[oid] = { ...(S.syncLog[oid] || {}), received: p.at, receivedN: res.added + res.updated };
+    saveMerged();
+    return res;
+  }
+  function setupPhone(p) { // officer phone: becomes that officer's module and keeps only their data
+    if (!p || p.poTrackerSync !== 1 || !p.setup || !owner(p.owner)) throw new Error("This is not a phone set-up file.");
+    const hasOther = S.accounts.length || S.projects.length || Object.keys(S.daily).length;
+    if (hasOther && !confirm(`Set this phone up for ${ownerName(p.owner)}? Data already on this phone will be replaced.`)) return null;
+    const pin = S.settings.pinHash;
+    S = defaults(); S.settings.role = "officer"; S.settings.deviceOwner = p.owner; if (pin) S.settings.pinHash = pin;
+    stampChanges(true);
+    const res = applySync({ ...p, setup: false });
+    selOwner = p.owner; return res;
+  }
+  function sync() {
+    const head = ownerName(headId());
+    if (isOfficer()) {
+      const log = S.syncLog[me()] || {};
+      return `<div class="card"><h2>Sync with ${esc(head)}</h2>
+        <p>Your phone keeps your own module. ${esc(head)}'s phone holds the master copy for the whole team.</p>
+        <ol class="small"><li>Every evening after your close, tap <b>Send my update</b> and pick ${esc(head)} in WhatsApp.</li>
+          <li>When ${esc(head)} sends you an update file, save it and import it below.</li></ol>
+        <div class="row"><button id="sy-send" type="button">Send my update to ${esc(head)}</button></div>
+        <p class="small muted">Last sent: ${log.sent ? new Date(log.sent).toLocaleString("en-IN") : "never"} · last update from ${esc(head)}: ${log.received ? new Date(log.received).toLocaleString("en-IN") : "never"}</p></div>
+      ${syncImportCard(`Import an update from ${head}`)}`;
+    }
+    return `<div class="card"><h2>Team sync · this phone is the master copy</h2>
+      <p class="small muted">No cloud: updates travel as files over WhatsApp. Each officer's phone shows only their own module.
+      When you import an officer's update, newer changes win record by record, and an update can only change that officer's own data.</p>
+      <div class="table-wrap"><table><thead><tr><th>Sales officer</th><th>Last update received</th><th>Last sent to them</th><th></th></tr></thead><tbody>
+      ${members().map((o) => { const l = S.syncLog[o.id] || {}; const age = l.received ? diffDays(todayStr(), l.received.slice(0, 10)) : null;
+        return `<tr><td><b>${esc(o.name)}</b></td>
+          <td>${l.received ? `${new Date(l.received).toLocaleString("en-IN")} ${age >= 2 ? tag("a", `${age} days ago`) : ""}<span class="cell-val">${l.receivedN || 0} change(s)</span>` : tag("na", "Not yet")}</td>
+          <td>${l.sent ? new Date(l.sent).toLocaleString("en-IN") : "–"}</td>
+          <td class="row"><button class="small secondary" data-sy-setup="${o.id}">Set up their phone</button><button class="small" data-sy-send="${o.id}">Send their latest data</button></td></tr>`; }).join("")}
+      </tbody></table></div>
+      <h3>First time for each officer</h3>
+      <ol class="small"><li>Tap <b>Set up their phone</b> and send the file to them on WhatsApp.</li>
+        <li>On their phone they open ${esc(location.origin + location.pathname)} (and install it), go to <b>Sync</b>, and import that file.</li>
+        <li>Their app then shows only their module, with their accounts, projects and targets.</li></ol>
+      <p class="small muted">After that: they tap <b>Send my update</b> every evening; you import it here. Use <b>Send their latest data</b> after you change their targets, accounts or projects.</p></div>
+    ${syncImportCard("Import team updates")}`;
+  }
+  function syncImportCard(title) {
+    return `<div class="card no-print"><h2>${esc(title)}</h2>
+      <div class="form"><label>Update file(s)${!isOfficer() || !S.accounts.length ? " or set-up file" : ""}<input id="sy-file" type="file" multiple accept=".json,application/json,text/plain" /></label></div>
+      <textarea id="sy-text" placeholder="…or paste the file's text here"></textarea>
+      <div class="row"><button id="sy-imp" type="button">Import</button></div>
+      ${importMsg.sync ? `<p class="small">${esc(importMsg.sync)}</p>` : ""}</div>`;
+  }
+  bind.sync = () => {
+    if ($("#sy-send")) $("#sy-send").onclick = () => sendUpdate(me());
+    $$("[data-sy-send]").forEach((b) => b.onclick = () => sendUpdate(b.dataset.sySend));
+    $$("[data-sy-setup]").forEach((b) => b.onclick = () => sendUpdate(b.dataset.sySetup, true));
+    $("#sy-imp").onclick = async () => {
+      const texts = [...await Promise.all([...$("#sy-file").files].map((f) => f.text())), ...($("#sy-text").value.trim() ? [$("#sy-text").value] : [])];
+      if (!texts.length) return toast("Choose a file or paste its text first");
+      const msgs = [];
+      for (const t of texts) {
+        try {
+          const p = JSON.parse(t.trim());
+          if (p.setup) { if (!isOfficer() && S.accounts.length) throw new Error("This is a phone set-up file – open it on the sales officer's phone.");
+            const r = setupPhone(p); if (r) msgs.push(`This phone is now ${ownerName(p.owner)}'s module: ${r.added} records loaded`); continue; }
+          const r = applySync(p);
+          msgs.push(`${ownerName(p.owner)}: ${r.added} new, ${r.updated} updated${r.removed ? `, ${r.removed} removed` : ""} (sent ${new Date(p.at).toLocaleString("en-IN")})`);
+        } catch (e) { msgs.push(e instanceof SyntaxError ? "Could not read one file – is it a PO Tracker update?" : e.message); }
+      }
+      importMsg.sync = msgs.join(" · "); toast(importMsg.sync); render();
+    };
+  };
+
   // ----- Settings -----
+  function pinCard() {
+    return `<div class="card no-print"><h2>App PIN</h2>
+      <p class="small muted">${S.settings.pinHash ? "A PIN is set. It is asked each time the app is opened." : "Optional: ask for a PIN each time the app is opened on this phone."}</p>
+      <div class="form"><label>New PIN (4–8 digits)<input id="pin-new" type="password" inputmode="numeric" maxlength="8" /></label>
+        <button id="pin-set" type="button">${S.settings.pinHash ? "Change PIN" : "Set PIN"}</button>
+        ${S.settings.pinHash ? `<button id="pin-clear" type="button" class="secondary">Remove PIN</button>` : ""}</div></div>`;
+  }
   function settings() {
     const s = S.settings; const B = s.bands; const Q = quarter(D);
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    if (isOfficer()) {
+      const o = owner(me());
+      return `<div class="card"><h2>This phone</h2>
+        <p>Set up as the <b>sales officer module for ${esc(o.name)}</b>. It shows only your own accounts, projects, orders, collections and scorecard.
+        Your updates go to ${esc(ownerName((S.owners.find((x) => x.isHead) || {}).id))} from the <a href="#sync">Sync</a> tab.</p>
+        <table class="small"><tbody>
+          <tr><td>Target Q3+Q4</td><td class="num">${cr(num(o.annual))}</td></tr>
+          <tr><td>Q3 / Q4 target</td><td class="num">${cr(num(o.q[2]))} / ${cr(num(o.q[3]))}</td></tr>
+          <tr><td>Q3 booked before tracker</td><td class="num">${cr(num(o.opening[2]))}</td></tr></tbody></table>
+        <p class="small muted">Targets and scorecard bands are set by your manager and arrive with their updates.</p></div>
+      ${pinCard()}
+      <div class="card no-print"><h2>Backup</h2>
+        <div class="row"><button id="bk-exp" type="button">Export backup (JSON)</button>
+        <button id="off-reset" type="button" class="danger">Remove this phone's setup (erases its data)</button></div></div>`;
+    }
     return `<div class="card"><h2>Team and targets (Rs Cr) · ${PERIOD.label}</h2>
       <p class="small muted">The tracker covers Q3 (Oct–Dec 2026) and Q4 (Jan–Mar 2027) only. Targets start split equally between Q3 and Q4 – type in your own Q3 and Q4 figures. "Q3 booked before tracker" is the order value booked from 1 Oct to ${fmtD(addDays(s.trackerStart, -1))}. Any Q3 shortfall rolls into Q4.</p>
       <div class="table-wrap"><table><thead><tr><th>Name</th><th class="num">Target Q3+Q4</th><th class="num">Q3 target</th><th class="num">Q4 target</th><th class="num">Q3 booked before tracker</th><th class="num">Avg order (lakh)</th></tr></thead><tbody>
@@ -1409,10 +1592,24 @@
       <label class="button secondary" for="bk-imp">Import backup</label><input id="bk-imp" type="file" accept=".json,application/json" hidden />
       <button id="csv-exp" type="button" class="secondary">Export daily log (CSV)</button>
       <button id="csv-mp" type="button" class="secondary">Export Master Plan &amp; meetings (CSV)</button>
-      <button id="bk-reset" type="button" class="danger">Erase all data</button></div></div>`;
+      <button id="bk-reset" type="button" class="danger">Erase all data</button></div></div>
+    ${pinCard()}`;
+  }
+  async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("po-tracker|" + t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+  function bindPin() {
+    $("#pin-set").onclick = async () => { const v = $("#pin-new").value.trim(); if (!/^\d{4,8}$/.test(v)) return toast("PIN must be 4–8 digits");
+      S.settings.pinHash = await sha(v); sessionStorage.setItem("po-unlocked", "1"); save(); toast("PIN set"); render(); };
+    if ($("#pin-clear")) $("#pin-clear").onclick = () => { if (!confirm("Remove the PIN?")) return; delete S.settings.pinHash; save(); render(); };
   }
   bind.settings = () => {
     const s = S.settings;
+    bindPin();
+    $("#bk-exp").onclick = () => download(`po-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
+    if (isOfficer()) {
+      $("#off-reset").onclick = () => { if (!confirm("Remove the officer setup and erase all data on this phone? Send your latest update first.") || !confirm("Really erase?")) return;
+        S = defaults(); stampChanges(true); save(); location.hash = "#dashboard"; render(); };
+      return;
+    }
     const qcheck = () => { $("#q-check").innerHTML = S.owners.map((o) => { const t = num(o.q[2]) + num(o.q[3]);
       return Math.abs(t - num(o.annual)) > 0.01 ? `<span class="chip a">Check</span> ${esc(o.name)}: Q3 + Q4 add up to ${cr(t)}, target is ${cr(num(o.annual))}` : ""; }).filter(Boolean).join("<br>"); };
     qcheck();
@@ -1457,6 +1654,16 @@
   function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 
   // ---------- boot ----------
+  if (S.settings.pinHash && !sessionStorage.getItem("po-unlocked")) {
+    const lock = document.createElement("div"); lock.className = "modal lock";
+    lock.innerHTML = `<div class="modal-box"><h2>PO Tracker</h2><p class="small muted">Enter your PIN</p>
+      <div class="row"><input id="lock-pin" type="password" inputmode="numeric" maxlength="8" autofocus /><button id="lock-go" type="button">Open</button></div>
+      <p id="lock-msg" class="small"></p></div>`;
+    document.body.appendChild(lock);
+    const tryPin = async () => { if ((await sha($("#lock-pin").value.trim())) === S.settings.pinHash) { sessionStorage.setItem("po-unlocked", "1"); lock.remove(); }
+      else { $("#lock-msg").textContent = "Wrong PIN"; $("#lock-pin").value = ""; } };
+    $("#lock-go").onclick = tryPin; $("#lock-pin").onkeydown = (e) => { if (e.key === "Enter") tryPin(); };
+  }
   $("#as-of").min = PERIOD.start; $("#as-of").max = PERIOD.end;
   $("#as-of").onchange = (e) => { if (e.target.value) { D = clampD(e.target.value); render(); } };
   window.addEventListener("hashchange", () => { distPop = null; render(); });

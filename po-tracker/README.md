@@ -116,15 +116,22 @@ duplicating. **Download blank template** gives the headings; **Projects → Expo
 
 The bands are the deck's starting points and can be tuned in Settings.
 
-## Team members on their own phones
+## Master copy and sales officer modules (Sync tab)
 
-Everything is stored in the browser of the device that uses it (no server). The Sales Head's device is the
-master tracker. Each team member can install the app, set **Settings → This device belongs to** to
-their name, fill the evening close and tap **Send as message** (WhatsApp etc.). The Sales Head pastes the
-message into **Huddle & Close → Import** and the visits, close details and orders load automatically.
-Collections reported in a message still need to be recorded against the due in **Collections**.
+There is no server: each phone keeps its own data, and updates travel as files over WhatsApp.
 
-Use **Settings → Export backup** regularly.
+- **The Head's phone is the master copy** (full version). An optional **App PIN** (Settings) is asked each time it opens.
+- **Each sales officer's phone runs only their module.** On the Head's phone: **Sync → Set up their phone** creates a file with
+  only that officer's accounts, projects, orders, collections, offers, targets and settings. The officer opens the app link,
+  goes to **Sync** and imports the file. Their app then shows only their own scorecard row, Master Plan, Projects, Orders,
+  Collections, Offers and Saturday review – no other officers and no Work ethic log.
+- **Officer → Head:** every evening the officer taps **Send my update** (Sync tab, or *Send full update* in the evening close)
+  and sends the file to the Head on WhatsApp. The Head imports it in **Sync → Import team updates**; the master copy then
+  shows that officer's latest data. The Sync table shows when each officer last sent an update.
+- **Head → officer:** after changing an officer's targets, accounts or projects, **Send their latest data** and the officer imports it.
+- **Merging:** every record carries the time it last changed, so newer changes win record by record and deletions are
+  passed on. An update can only change its own officer's records; a file meant for someone else is refused.
+- The short evening-close WhatsApp message (*Send as message*) still works as before.
 
 ## Releasing updates
 
