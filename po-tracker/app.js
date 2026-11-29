@@ -20,6 +20,7 @@
     "Perfect communication", "LT Values", "LT Ethos"];
   const IND = [
     ["visits", "F2F visits"],
+    ["saydo", "Say/Do ratio"],
     ["pipe", "Pipeline vs remaining"],
     ["book", "Booking vs pro-rata"],
     ["coll", "Collections vs dues"],
@@ -42,8 +43,8 @@
       version: 3,
       settings: {
         trackerStart: "2026-11-16", workDays: [1, 2, 3, 4, 5, 6], holidays: [], deviceOwner: "head",
-        bands: { visitsG: 4, visitsA: 3, pipeG: 5, pipeA: 4, bookG: 100, bookA: 80, collA: 15, privRed: 30, subsA: 1, deckG: 80, deckA: 50 },
-        jointPerWeek: 2, stuckDays: 14, touchGapDays: 30,
+        bands: { visitsG: 4, visitsA: 3, pipeG: 5, pipeA: 4, bookG: 100, bookA: 80, collA: 15, privRed: 30, subsA: 1, deckG: 80, deckA: 50, sayDoG: 75, sayDoA: 60 },
+        jointPerWeek: 2, stuckDays: 14, touchGapDays: 30, sayDoStart: ymd(new Date()),
       },
       owners: [
         owner("head", "Vinu", true),
@@ -159,6 +160,32 @@
   function outstanding(due, asOf) { return Math.max(0, num(due.amount) - received(due, asOf)); }
   const qualifiedOpen = (o) => S.projects.filter((p) => p.owner === o && p.status === "open" && p.qualified);
 
+  // ----- Say/Do: morning visit plan (say) vs clients actually met (do) -----
+  const MISS_REASONS = ["Client not available", "Client postponed / cancelled", "Rescheduled by me", "Urgent work / other priority",
+    "Travel or logistics", "Not attempted"];
+  function planOutcome(o, d) {
+    const e = S.daily[d]?.[o] || {}; const plan = e.planItems || [];
+    const met = S.touches.filter((t) => t.owner === o && t.date === d && isF2F(t));
+    const sameName = (t, x) => !x.accountId && x.name && accName(t.accountId).toLowerCase() === x.name.toLowerCase();
+    const items = plan.map((x, i) => {
+      const a = x.accountId ? S.accounts.find((y) => y.id === x.accountId) : null;
+      const done = met.some((t) => (x.accountId && t.accountId === x.accountId) || sameName(t, x));
+      return { i, name: a ? a.name : x.name, purpose: x.purpose, met: done, reason: done ? "" : x.missReason || "", note: x.missNote || "" };
+    });
+    const unplanned = met.filter((t) => !plan.some((x) => (x.accountId && t.accountId === x.accountId) || sameName(t, x)));
+    const planned = items.length; const nMet = items.filter((x) => x.met).length;
+    return { items, planned, met: nMet, ratio: planned ? nMet / planned * 100 : NaN, unplanned, open: items.filter((x) => !x.met && !x.reason).length, hasPlan: planned > 0 };
+  }
+  // Daily rating: 5 stars Excellent (90%+) … 1 star Very poor; no morning plan = 0 and Red
+  function sayDoRating(sd) {
+    if (!sd.hasPlan) return { stars: 0, label: "No plan", st: "r" };
+    const r = sd.ratio; const B = S.settings.bands;
+    const stars = r >= 90 ? 5 : r >= 75 ? 4 : r >= 60 ? 3 : r >= 40 ? 2 : 1;
+    return { stars, label: ["", "Very poor", "Poor", "Fair", "Good", "Excellent"][stars], st: r >= B.sayDoG ? "g" : r >= B.sayDoA ? "a" : "r" };
+  }
+  const starTxt = (n) => `<span class="stars" aria-label="${n} of 5">${"★".repeat(n)}${"☆".repeat(5 - n)}</span>`;
+  const sayDoLine = (sd) => { const rt = sayDoRating(sd); return sd.hasPlan ? `${sd.met}/${sd.planned} = ${pct(sd.ratio)} · ${rt.label}` : "No morning plan"; };
+
   function metrics(o, D) {
     const B = S.settings.bands; const Q = quarter(D); const ow = owner(o);
     const qTarget = num(ow.q[Q.q]); const carry = carryInto(o, Q.fy, Q.q); const eff = qTarget + carry;
@@ -197,6 +224,12 @@
     const onTimeAmt = dueQ.reduce((t, x) => t + (x.receipts || []).filter((r) => r.date <= x.dueDate).reduce((u, r) => u + num(r.amount), 0), 0);
     const collEff = dueQAmt > 0 ? onTimeAmt / dueQAmt * 100 : NaN;
 
+    // Say/Do over the same 6 working days; a working day with no morning plan counts as 0 of 4
+    const sdDays = vDays.filter((d) => d >= S.settings.sayDoStart);
+    let sdPlan = 0, sdMet = 0;
+    for (const d of sdDays) { const x = planOutcome(o, d); if (x.planned) { sdPlan += x.planned; sdMet += x.met; } else sdPlan += 4; }
+    const sayDoPct = sdPlan ? sdMet / sdPlan * 100 : NaN;
+
     // LT Deck use over the same 6 working days
     const tWin = S.touches.filter((t) => t.owner === o && vDays.includes(t.date));
     const tDeck = tWin.filter((t) => (t.deck || []).length);
@@ -212,11 +245,12 @@
     st.book = eff <= 0 ? "na" : bookPct >= B.bookG ? "g" : bookPct >= B.bookA ? "a" : "r";
     st.coll = privOver30 || maxOver > B.collA ? "r" : maxOver > 0 ? "a" : "g";
     st.subs = slips.length === 0 ? "g" : slips.length <= B.subsA ? "a" : "r";
+    st.saydo = isNaN(sayDoPct) ? "na" : sayDoPct >= B.sayDoG ? "g" : sayDoPct >= B.sayDoA ? "a" : "r";
     st.deck = isNaN(deckPct) ? "na" : deckPct >= B.deckG ? "g" : deckPct >= B.deckA ? "a" : "r";
     const stuck = S.projects.filter((p) => p.owner === o && p.status === "open" && p.stageDate && diffDays(D, p.stageDate) >= S.settings.stuckDays);
 
     return { Q, qTarget, carry, eff, booked, remaining, wdTotal, wdElapsed, wdLeft, proRata, bookPct, pipe, pipeProjects, coverage, aov, toWin,
-      qualNeeded: toWin * 5, nego, tWin, deckPct, vAvg, vDays, missingCloses, weekVisits, qVisits, qVisitTarget, overdue, maxOver, privOver30,
+      qualNeeded: toWin * 5, nego, tWin, deckPct, sayDoPct, sdDays, sdPlan, sdMet, vAvg, vDays, missingCloses, weekVisits, qVisits, qVisitTarget, overdue, maxOver, privOver30,
       overdueAmt: sumV(overdue, "out"), collEff, slips, wkSubs, st, stuck, closedToday,
       runRate: wdLeft > 0 ? remaining / wdLeft : remaining };
   }
@@ -281,6 +315,12 @@
     for (const ow of S.owners) {
       const m = metrics(ow.id, D); const n = ow.name;
       if (isWork(D) && !m.closedToday) out.push(["a", `${n}: evening close for ${fmtD(D)} not submitted yet`]);
+      if (isWork(D) && D >= S.settings.sayDoStart) {
+        const sd = planOutcome(ow.id, D);
+        if (!sd.hasPlan) out.push([m.closedToday ? "r" : "a", `${n}: no morning visit plan for ${fmtD(D)} – Say/Do rated 0`]);
+        else if (m.closedToday && sd.ratio < B.sayDoA) out.push(["r", `${n}: Say/Do ${sd.met}/${sd.planned} (${pct(sd.ratio)}) – missed ${sd.items.filter((x) => !x.met).map((x) => x.name + (x.reason ? " (" + x.reason + ")" : "")).join(", ")}`]);
+        if (m.closedToday && sd.open) out.push(["a", `${n}: ${sd.open} planned visit(s) closed without a reason`]);
+      }
       const miss = m.missingCloses.filter((d) => d !== D);
       if (miss.length) out.push(["r", `${n}: no evening close on ${miss.map(fmtD).join(", ")}`]);
       for (const [k, label] of IND) if (m.st[k] === "r") out.push(["r", `${n}: ${label} is RED`]);
@@ -371,6 +411,7 @@
           return `<tr>
             <td><b>${esc(o.name)}</b><span class="cell-val">Q3+Q4 target ${cr(num(o.annual))}</span></td>
             <td>${chip(m.st.visits, isNaN(m.vAvg) ? "no closes yet" : `${m.vAvg.toFixed(1)}/day · wk ${m.weekVisits}/24`)}</td>
+            <td>${(() => { const t = planOutcome(o.id, D); return chip(m.st.saydo, isNaN(m.sayDoPct) ? `from ${fmtD(S.settings.sayDoStart)}` : `${pct(m.sayDoPct)} · 6 days<br>today ${t.hasPlan ? `${t.met}/${t.planned} ${starTxt(sayDoRating(t).stars)}` : "no plan"}`); })()}</td>
             <td>${chip(m.st.pipe, m.remaining > 0 ? `${m.coverage.toFixed(1)}× · ${cr(m.pipe)}` : "target met")}</td>
             <td>${chip(m.st.book, `${pct(m.bookPct)} · ${cr(m.booked)}`)}</td>
             <td>${chip(m.st.coll, m.overdue.length ? `${m.overdue.length} overdue · max ${m.maxOver}d` : "nothing overdue")}</td>
@@ -457,7 +498,10 @@
       <p class="small">${r.accs.length} accounts · ${r.high.length} high potential · <b>${r.movesWeek}</b> stage move(s) this week · LT Deck used in ${pct(r.deck30)} of meetings (30 days)</p>
       ${attention.length ? `<p class="small"><b>Needs attention:</b></p><ul class="small">${attention.map((a) => { const lt = lastTouch(a.id);
         return `<li>${esc(a.name)} ${stageChip(a.stage)} – ${a.nextDate && a.nextDate <= D ? `action due ${fmtD(a.nextDate)}: ${esc(a.nextAction || "")}` : `not met ${lt ? "since " + fmtD(lt) : "yet"}`}</li>`; }).join("")}</ul>` : ""}
-      <h4>Today's visit plan (4 or more)</h4>
+      <h4>Today's visit plan (4 or more) · this is the "Say"</h4>
+      ${(() => { const y = prevWorkDays(addDays(D, -1), 1)[0]; if (!y || y < S.settings.sayDoStart) return "";
+        const sd = planOutcome(o, y); const rt = sayDoRating(sd);
+        return `<p class="small">Last working day (${fmtD(y)}) Say/Do: ${tag(rt.st, sayDoLine(sd))} ${starTxt(rt.stars)}${sd.items.some((x) => !x.met) ? ` – missed ${sd.items.filter((x) => !x.met).map((x) => esc(x.name)).join(", ")}` : ""}</p>`; })()}
       ${plan.length ? `<table class="small"><tbody>${plan.map((x, i) => { const done = touches.some((t) => t.accountId && t.accountId === x.accountId && isF2F(t));
         const a = S.accounts.find((y) => y.id === x.accountId);
         return `<tr><td>${done ? tag("g", "Met") : ""}</td><td><b>${esc(a ? a.name : x.name)}</b> ${a ? stageChip(a.stage) : "<span class='muted'>(new)</span>"}<span class="cell-val">${esc(x.purpose)}</span></td><td><button class="small danger" data-pldel="${i}">×</button></td></tr>`; }).join("")}</tbody></table>` : `<p class="muted small">No visits planned yet.</p>`}
@@ -502,6 +546,17 @@
 
     <div class="card">
       <h2>Evening close · by 6:30 · ${esc(ow.name)}</h2>
+      ${(() => { const sd = planOutcome(o, D); const rt = sayDoRating(sd);
+        return `<h3>Plan vs actual · Say/Do</h3>
+        <div class="saydo ${rt.st}"><div><b>Say/Do today: ${sayDoLine(sd)}</b></div><div>${starTxt(rt.stars)}</div></div>
+        ${sd.hasPlan ? `<div class="table-wrap"><table class="small"><thead><tr><th>Planned this morning</th><th>Met?</th><th>If not met – reason</th><th>Note</th></tr></thead><tbody>
+          ${sd.items.map((x) => `<tr><td><b>${esc(x.name)}</b><span class="cell-val">${esc(x.purpose)}</span></td>
+            <td>${x.met ? tag("g", "Met") : tag(x.reason ? "r" : "a", x.reason ? "Not met" : "Not yet")}</td>
+            <td>${x.met ? "" : `<select data-miss="${x.i}"><option value="">— choose reason —</option>${MISS_REASONS.map((m) => `<option ${m === x.reason ? "selected" : ""}>${m}</option>`).join("")}</select>`}</td>
+            <td>${x.met ? "" : `<input data-missnote="${x.i}" value="${esc(x.note)}" placeholder="new date / detail" />`}</td></tr>`).join("")}
+          </tbody></table></div>` : `<p class="small">${tag("r", "No morning plan")} Nothing was planned this morning, so today's Say/Do is 0. Plan at least 4 named visits in the huddle.</p>`}
+        ${sd.unplanned.length ? `<p class="small muted">Also met, not in the plan: ${sd.unplanned.map((t) => esc(accName(t.accountId))).join(", ")} (counted as visits, not in Say/Do)</p>` : ""}
+        <p class="small muted">A planned client counts as met only when the meeting is logged below. Ratings: 90%+ ★★★★★ Excellent · 75%+ Good · 60%+ Fair · 40%+ Poor · below 40% Very poor.</p>`; })()}
       <h3>Meetings today and LT Deck used</h3>
       ${touches.length ? `<div class="table-wrap"><table class="small"><thead><tr><th>Account</th><th>Type</th><th>LT Deck shown</th><th>Stage</th><th>Outcome</th><th></th></tr></thead><tbody>${touches.map((t) => `<tr>
         <td><b>${esc(accName(t.accountId))}</b>${t.newProject ? `<span class="cell-val">new qualified project</span>` : ""}</td><td>${esc(t.type)}</td>
@@ -559,6 +614,9 @@
     const lines = [
       `*Evening close – ${ownerName(o)} – ${fmtD(d)}*`,
       `Visits: ${e.visitCount ?? 0} / 4`,
+      ...(() => { const sd = planOutcome(o, d); const rt = sayDoRating(sd);
+        return [`Say/Do: ${sayDoLine(sd)} ${"★".repeat(rt.stars)}${"☆".repeat(5 - rt.stars)}`,
+          ...sd.items.filter((x) => !x.met).map((x) => `  ✗ ${x.name}${x.reason ? " – " + x.reason : ""}${x.note ? " (" + x.note + ")" : ""}`)]; })(),
       ...touches.map((t) => `• ${accName(t.accountId)} (${t.type})${t.stageTo && t.stageTo !== t.stageFrom ? ` ${t.stageFrom}→${t.stageTo}` : ""} · LT Deck: ${deckTxt(t.deck) || "none"}${t.outcome ? " · " + t.outcome : ""}`),
       `New qualified projects: ${e.newQualified ?? 0}`,
       `Collections received: Rs ${e.collReceived ?? 0} Cr · promised: Rs ${e.collPromised ?? 0} Cr`,
@@ -605,6 +663,10 @@
       setStage(a, to, D); a.updatedAt = localStamp(); save();
       toast(to !== from ? `Logged. ${a.name} moved to ${to}.` : "Meeting logged"); render();
     };
+    $$("[data-miss]").forEach((sel) => sel.onchange = () => {
+      saveHuddle(false); saveClose(false); const it = entry(D, o).planItems[+sel.dataset.miss]; it.missReason = sel.value; save(); render();
+    });
+    $$("[data-missnote]").forEach((inp) => inp.onchange = () => { const it = entry(D, o).planItems[+inp.dataset.missnote]; it.missNote = inp.value.trim(); save(); });
     $$("[data-tdel]").forEach((b) => b.onclick = () => { if (!confirm("Delete this meeting? (A stage change it made stays – change it in Master Plan if needed.)")) return; saveHuddle(false); saveClose(false); S.touches = S.touches.filter((t) => t.id !== b.dataset.tdel); save(); render(); });
     $("#c-oadd").onclick = () => {
       const v = num($("#c-oval").value); const c = $("#c-ocust").value.trim();
@@ -622,11 +684,14 @@
       e.collReceived = num($("#c-collr").value); e.collPromised = num($("#c-collp").value); e.tomorrow = $("#c-tomorrow").value;
       if (owner(o).isHead) e.jointWith = $$("[data-joint]").filter((c) => c.checked).map((c) => c.dataset.joint);
       else e.jointWithHead = $("#c-joint").checked;
-      if (stamp) { e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp(); }
+      if (stamp) { e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp(); const sd = planOutcome(o, D); e.sayDo = { planned: sd.planned, met: sd.met, ratio: sd.ratio }; }
       else { if (vc === "") delete e.visitCount; if (nq === "") delete e.newQualified; } // stay automatic until the close is saved
       save();
     }
-    $("#save-close").onclick = () => { saveHuddle(false); saveClose(); const e = S.daily[D][o]; toast(e.visitCount < 4 ? `Saved. ${e.visitCount} visits – below 4.` : "Evening close saved"); render(); };
+    $("#save-close").onclick = () => {
+      saveHuddle(false); saveClose(); const e = S.daily[D][o]; const sd = planOutcome(o, D);
+      toast(`Saved. Say/Do ${sayDoLine(sd)}${sd.open ? ` – ${sd.open} planned visit(s) need a reason` : ""}${e.visitCount < 4 ? ` · ${e.visitCount} visits, below 4` : ""}`); render();
+    };
     $("#share-close").onclick = async () => {
       saveHuddle(false); saveClose(); const text = closeText(D, o);
       if (navigator.share) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === "AbortError") return; } }
@@ -1168,6 +1233,12 @@
       const rows = [
         ["reach", "Master Plan (Reach)", (() => { const x = reach(o.id, asOf); return `${x.accs.length} accounts (${STAGES.map((st) => st[0] + st.slice(1, 3) + " " + x.byStage[st].length).join(" · ")}); ${x.movesWeek} forward move(s) this week; ${x.untouched.length} not met in ${S.settings.touchGapDays}+ days`; })(),
           (() => { const x = reach(o.id, asOf); return !x.accs.length || x.untouched.filter((a) => a.potential === "High").length > 1 ? "r" : x.movesWeek === 0 || x.untouched.length ? "a" : "g"; })(), "Add SOM accounts; plan visits to stale high-potential accounts"],
+        ["saydo", "Say/Do (plan vs actual)", (() => { let pl = 0, mt = 0; const why = {};
+            for (let d = wk; d <= asOf; d = addDays(d, 1)) { if (!isWork(d) || d < S.settings.sayDoStart) continue; const x = planOutcome(o.id, d);
+              if (x.planned) { pl += x.planned; mt += x.met; x.items.filter((i) => !i.met).forEach((i) => { const k = i.reason || "no reason given"; why[k] = (why[k] || 0) + 1; }); } else { pl += 4; why["no plan made"] = (why["no plan made"] || 0) + 1; } }
+            const top = Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ×${v}`).join(", ");
+            return pl ? `${mt} of ${pl} planned visits met (${pct(mt / pl * 100)})${top ? "; missed: " + top : ""}` : "Starts " + fmtD(S.settings.sayDoStart); })(),
+          m.st.saydo, "Plan only visits you will make; confirm appointments the evening before"],
         ["deck", "LT Deck use", m.tWin.length ? `${pct(m.deckPct)} of ${m.tWin.length} meetings (last 6 working days)` : "No meetings logged", m.st.deck, "Show corporate video / credentials in every meeting"],
         ["sales", "Sales", `Booked ${cr(m.booked)} vs pro-rata ${cr(m.proRata)} (${pct(m.bookPct)}). Need ${cr(m.runRate)} per working day.`, m.st.book, "Pull forward late-stage deals"],
         ["orders", "Projects (Convert)", `${moves} stage move(s) this week; ${m.stuck.length} stuck ${S.settings.stuckDays}+ days${m.stuck.length ? ": " + m.stuck.map((p) => esc(p.name)).join(", ") : ""}`, m.stuck.length ? (m.stuck.length > 1 ? "r" : "a") : "g", "Demos and factory visits"],
@@ -1251,7 +1322,10 @@
       <label>Private customer always Red after (days)<input type="number" data-b="privRed" value="${B.privRed}" /></label>
       <label>Submission slips/week still Amber<input type="number" data-b="subsA" value="${B.subsA}" /></label>
       <label>LT Deck use Green from (% of meetings)<input type="number" data-b="deckG" value="${B.deckG}" /></label>
-      <label>LT Deck use Amber from (%)<input type="number" data-b="deckA" value="${B.deckA}" /></label></div></div>
+      <label>LT Deck use Amber from (%)<input type="number" data-b="deckA" value="${B.deckA}" /></label>
+      <label>Say/Do Green from (% of planned visits met)<input type="number" data-b="sayDoG" value="${B.sayDoG}" /></label>
+      <label>Say/Do Amber from (%)<input type="number" data-b="sayDoA" value="${B.sayDoA}" /></label></div>
+      <p class="small muted">Say/Do is measured from ${fmtD(s.sayDoStart)}. On the scorecard it is the last 6 working days; a working day with no morning plan counts as 0 of 4.</p></div>
 
     <div class="card no-print"><h2>Backup</h2>
       <p class="small muted">Data is stored only in this browser. Export a backup regularly (and before clearing browser data).</p>

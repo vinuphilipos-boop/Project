@@ -46,7 +46,7 @@ credentials), and the app records which LT Deck content was shown in every meeti
 
 | Tab | What it does |
 |---|---|
-| **Scorecard** | Six daily indicators per owner in Green / Amber / Red: F2F visits, pipeline vs remaining, booking vs pro-rata, collections, submissions FTR, **LT Deck use**. Escalation step, 12-day history, Captain's check list, joint visits, quarter in numbers. |
+| **Scorecard** | Seven daily indicators per owner in Green / Amber / Red: F2F visits, Say/Do ratio, pipeline vs remaining, booking vs pro-rata, collections, submissions FTR, **LT Deck use**. Escalation step, 12-day history, Captain's check list, joint visits, quarter in numbers. |
 | **Huddle & Close** | Morning huddle in three blocks – **Reach** (stage counts, accounts needing attention, today's visit plan picked from the Master Plan, 4 or more), **Convert** (negotiation deals with decision-maker / competitor / price / today's move, offers awaiting decision, stuck projects) and **Retain** (collections due, execution issues). Evening close logs each meeting against a Master Plan account with the LT Deck content shown and any stage change; visits and new projects are counted from these. |
 | **Master Plan** | Accounts on a Sprouting → Ripening board, with potential, days in stage, last meeting, next action, ◀ ▶ to move stage. Team summary by owner, stage moves, accounts not met in 30+ days, LT Deck usage. |
 | **Master Plan → Import accounts from a sheet** | Load accounts from a CSV file or rows pasted from Excel / Google Sheets into one person's Master Plan. Headings read: Customer, Type, Potential, Stage, Stage since, Key person, Phone, Email, City / area, Lead value (Rs Cr), Actual YTD (Rs Cr), Next action, Next date, Notes. Same customer name = update, not duplicate. |
@@ -55,6 +55,20 @@ credentials), and the app records which LT Deck content was shown in every meeti
 | **Saturday review** | Master Plan, LT Deck, Sales, Projects, Pipeline, Collections, Visits, Submissions per owner with a named fix. |
 | **Work ethic** | Evidence log for the 20% of increment. |
 | **Settings** | Targets, bands (incl. LT Deck use 80% Green / 50% Amber), follow-up gap, backup and CSV exports. |
+
+## Say/Do ratio (plan vs actual)
+
+The morning visit plan is the **Say**; clients actually met are the **Do**. At the evening close each planned client shows
+**Met** automatically once a meeting with them is logged; for the rest the officer picks a reason (client not available,
+client postponed, rescheduled by me, urgent work, travel, not attempted) and a note.
+
+- **Daily rating:** met ÷ planned → 90%+ ★★★★★ Excellent · 75%+ ★★★★ Good · 60%+ ★★★ Fair · 40%+ ★★ Poor · below 40% ★ Very poor.
+  No morning plan = 0 and Red.
+- **Scorecard indicator "Say/Do ratio":** last 6 working days (a working day with no plan counts as 0 of 4). Green 75%+,
+  Amber 60–74%, Red below 60% (Settings). It feeds the escalation steps like the other indicators.
+- Shown in the next morning's huddle, the evening WhatsApp message (with the missed clients and reasons), the Captain's
+  check list and the Saturday review (weekly ratio and the most common reasons for missed visits).
+- Visits to clients not in the plan still count as visits, but not towards Say/Do.
 
 ## Importing for the whole team
 

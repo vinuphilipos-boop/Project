@@ -134,3 +134,8 @@ input[type="number"] { width: 6.5rem; }
 button:disabled { opacity: .35; cursor: default; }
 @media (max-width: 640px) { .funnel { grid-template-columns: repeat(5, minmax(56px, 1fr)); overflow-x: auto; } .funnel small { display: none; } }
 .acc a { overflow-wrap: anywhere; }
+
+/* Say/Do */
+.stars { color: #b07a00; letter-spacing: 1px; font-size: 1.05rem; white-space: nowrap; }
+.saydo { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; border-radius: 8px; padding: .5rem .8rem; margin-bottom: .5rem; border: 1px solid var(--line); }
+.saydo.g { background: #e5f6e5; border-color: var(--good); } .saydo.a { background: #fff5dc; border-color: var(--warn); } .saydo.r { background: #fbe6e6; border-color: var(--crit); }
