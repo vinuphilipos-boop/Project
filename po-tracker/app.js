@@ -84,6 +84,10 @@
       if (d && d.version === 3) {
         const def = defaults();
         d.settings = { ...def.settings, ...d.settings, bands: { ...def.settings.bands, ...(d.settings || {}).bands } };
+        if (!d.settings.testMemberAdded && d.settings.role !== "officer") { // test reportee for trying the officer module; remove in Settings
+          if (!d.owners.some((o) => o.id === "sneha")) d.owners.push({ id: "sneha", name: "Sneha (test)", isHead: false, test: true, annual: 6, q: half(6), opening: [0, 0, 0, 0], aovLakh: 25 });
+          d.settings.testMemberAdded = true;
+        }
         for (const k of ["daily", "reviews", "snapshots", "checks", "syncLog"]) d[k] = d[k] || {};
         d.deleted = (d.deleted || []).filter((t) => t._t > new Date(Date.now() - 120 * 864e5).toISOString()); // keep 4 months
         for (const k of ["accounts", "touches", "projects", "orders", "dues", "subs", "ethics"]) d[k] = d[k] || [];
@@ -1421,6 +1425,7 @@
     toast(how === "shared" ? `Sent ${n} records – choose WhatsApp and the person` : `Saved ${name} – attach it in WhatsApp`); render();
   }
   function applySync(p) {
+    if (p && p.poTrackerSync === 1 && !owner(p.owner) && p.ownerInfo && p.fromRole === "head" && isOfficer() && p.owner === me()) S.owners.push({ ...p.ownerInfo, isHead: false });
     if (!p || p.poTrackerSync !== 1 || !owner(p.owner)) throw new Error("This is not a PO Tracker update file.");
     const oid = p.owner;
     if (isOfficer()) {
@@ -1458,11 +1463,12 @@
     return res;
   }
   function setupPhone(p) { // officer phone: becomes that officer's module and keeps only their data
-    if (!p || p.poTrackerSync !== 1 || !p.setup || !owner(p.owner)) throw new Error("This is not a phone set-up file.");
+    if (!p || p.poTrackerSync !== 1 || !p.setup || !(owner(p.owner) || p.ownerInfo)) throw new Error("This is not a phone set-up file.");
     const hasOther = S.accounts.length || S.projects.length || Object.keys(S.daily).length;
     if (hasOther && !confirm(`Set this phone up for ${ownerName(p.owner)}? Data already on this phone will be replaced.`)) return null;
     const pin = S.settings.pinHash;
-    S = defaults(); S.settings.role = "officer"; S.settings.deviceOwner = p.owner; if (pin) S.settings.pinHash = pin;
+    S = defaults(); S.settings.role = "officer"; S.settings.deviceOwner = p.owner; S.settings.testMemberAdded = true; if (pin) S.settings.pinHash = pin;
+    if (!owner(p.owner)) S.owners.push({ ...p.ownerInfo, isHead: false });
     stampChanges(true);
     const res = applySync({ ...p, setup: false });
     selOwner = p.owner; return res;
@@ -1559,7 +1565,13 @@
         <td class="num"><input type="number" step="1" data-oaov="${o.id}" value="${num(o.aovLakh)}" style="width:4.5rem"/></td></tr>`).join("")}
       </tbody></table></div>
       <p class="small" id="q-check"></p>
-      <button id="split-btn" type="button" class="secondary">Split each target equally between Q3 and Q4</button></div>
+      <button id="split-btn" type="button" class="secondary">Split each target equally between Q3 and Q4</button>
+      <h3>Team members</h3>
+      <div class="table-wrap"><table class="small"><tbody>${S.owners.filter((o) => !o.isHead).map((o) => `<tr><td>${esc(o.name)}${o.test ? " " + tag("na", "Test") : ""}</td>
+        <td class="right"><button type="button" class="small danger" data-rm-owner="${o.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>
+      <div class="form" style="margin-top:.5rem"><label>New team member<input id="nm-name" placeholder="Full name" /></label>
+        <label>Target Q3+Q4 (Rs Cr)<input id="nm-target" type="number" step="0.01" min="0" value="6" /></label>
+        <button id="nm-add" type="button" class="secondary">Add team member</button></div></div>
 
     <div class="card"><h2>This device</h2><div class="form">
       <label>This phone/computer belongs to<select id="st-dev">${ownerOpts(s.deviceOwner)}</select></label>
@@ -1620,6 +1632,26 @@
     $$("[data-oo]").forEach((i) => i.onchange = () => { const [o, q] = i.dataset.oo.split("|"); O(o).opening[q] = num(i.value); save(); });
     $$("[data-oaov]").forEach((i) => i.onchange = () => { O(i.dataset.oaov).aovLakh = num(i.value) || 25; save(); });
     $("#split-btn").onclick = () => { for (const o of S.owners) o.q = half(num(o.annual)); save(); render(); };
+    $("#nm-add").onclick = () => {
+      const name = $("#nm-name").value.trim(); if (!name) return toast("Enter the name");
+      if (S.owners.some((o) => o.name.toLowerCase() === name.toLowerCase())) return toast("Already in the team");
+      let id = name.toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, "") || "member"; const base = id; let i = 2;
+      while (owner(id) || id === "all") id = base + i++;
+      const t = num($("#nm-target").value);
+      S.owners.push({ id, name, isHead: false, annual: t, q: half(t), opening: [0, 0, 0, 0], aovLakh: 25 }); save(); toast(`${name} added`); render();
+    };
+    $$("[data-rm-owner]").forEach((b) => b.onclick = () => {
+      const id = b.dataset.rmOwner; const o = owner(id);
+      const n = SYNC_COLS.reduce((t, c) => t + S[c].filter((r) => r.owner === id).length, 0);
+      if (!confirm(`Remove ${o.name} from the team${n ? ` and delete their ${n} record(s)` : ""}? This cannot be undone – export a backup first if unsure.`)) return;
+      for (const c of [...SYNC_COLS, "ethics"]) S[c] = S[c].filter((r) => r.owner !== id);
+      for (const d of Object.keys(S.daily)) delete S.daily[d][id];
+      for (const k of ["syncLog", "reviews"]) for (const x of Object.values(S[k] || {})) if (x && typeof x === "object") delete x[id];
+      delete S.syncLog[id]; for (const d of Object.keys(S.snapshots)) delete S.snapshots[d][id];
+      S.deleted = (S.deleted || []).filter((t) => t.owner !== id);
+      S.owners = S.owners.filter((x) => x.id !== id); if (selOwner === id) selOwner = "all";
+      saveMerged(); toast(`${o.name} removed`); render();
+    });
     $("#st-dev").onchange = (e) => { s.deviceOwner = e.target.value; selOwner = s.deviceOwner; save(); };
     $("#st-start").onchange = (e) => { if (e.target.value) { s.trackerStart = e.target.value; save(); } };
     $("#st-joint").onchange = (e) => { s.jointPerWeek = num(e.target.value); save(); };

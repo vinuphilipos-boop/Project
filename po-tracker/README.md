@@ -118,6 +118,11 @@ The bands are the deck's starting points and can be tuned in Settings.
 
 ## Master copy and sales officer modules (Sync tab)
 
+**Team members:** Settings → Team and targets lists the team with **Add team member** and **Remove** (removing deletes that
+person's records on this phone). A test reportee, *Sneha (test)*, is added once for trying the officer module before rolling
+it out; remove her there when the trial is over.
+
+
 There is no server: each phone keeps its own data, and updates travel as files over WhatsApp.
 
 - **The Head's phone is the master copy** (full version). An optional **App PIN** (Settings) is asked each time it opens.
