@@ -171,3 +171,11 @@ label.yes input { width: 1.4rem; height: 1.4rem; }
   .visit-table td::before { content: attr(data-label); font-size: .78rem; font-weight: 700; color: var(--ink-2); min-width: 4.5rem; }
   .visit-table td > select, .visit-table td > input { flex: 1; }
 }
+
+/* Master Plan: compact list of account names */
+.acc-line { display: flex; align-items: center; justify-content: space-between; gap: .4rem; background: #fff; border: 1px solid var(--line);
+  border-radius: 6px; padding: .3rem .4rem; margin-bottom: .3rem; }
+.acc-line.hi { border-left: 4px solid #1c5cab; }
+.acc-line .nm { font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.acc-line .mv { display: flex; gap: .2rem; flex-shrink: 0; }
+.acc-line .mv button { padding: .15rem .45rem; }

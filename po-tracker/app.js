@@ -1059,7 +1059,8 @@
   // ----- Master Plan (Reach) -----
   let mpPot = "all";
   let distPop = null; // {st, d} of the district pop-up to keep open after a stage move
-  let mpView = "district"; // "district" groups each stage by district (LAC customers); "cards" shows every account
+  let mpView = "auto"; // "district": each stage by district (LAC customers) · "compact": account names with a stage button · "cards": full cards
+  // "auto" = districts when the accounts have districts, otherwise the compact list
   const DIST_ORDER = ["Kasargod", "Kasaragod", "Kannur", "Wayanad", "Kozhikode", "Calicut", "Malappuram", "Palakkad", "Thrissur", "Ernakulam", "Idukki",
     "Kottayam", "Alappuzha", "Pathanamthitta", "Kollam", "Thiruvananthapuram"];
   const distSort = (a, b) => (a === "Other") - (b === "Other") || ((DIST_ORDER.indexOf(a) + 1 || 99) - (DIST_ORDER.indexOf(b) + 1 || 99)) || a.localeCompare(b);
@@ -1075,6 +1076,8 @@
     const accs = r.accs.filter((a) => mpPot === "all" || a.potential === mpPot);
     const showOwner = selOwner === "all";
     const gap = S.settings.touchGapDays;
+    const hasDist = accs.some((a) => a.district);
+    const view = mpView === "auto" ? (hasDist ? "district" : "compact") : mpView === "district" && !hasDist ? "compact" : mpView;
     return `${ownerTabs(true)}
     <div class="card">
       <h2>Master Plan · ${showOwner ? "Team" : esc(ownerName(selOwner))}</h2>
@@ -1085,7 +1088,7 @@
         const mla = a.filter((x) => x.type === "Govt / PSU").length >= a.length / 2;
         return mla ? `<div class="banner"><b>Stage-by-district view is off:</b> none of ${showOwner ? "these" : esc(ownerName(selOwner)) + "'s"} accounts has a District / LAC yet.
           Import the customer file with LAC and District columns (Master Plan → <b>All</b> → Import <i>PO_Tracker_All_Customers.csv</i>) – existing accounts are updated, not duplicated.</div>`
-          : `<p class="small muted">Tip: accounts with a District (and LAC) can be viewed stage by district.</p>`; })()}
+          : ""; })()}
       <div class="funnel big">${STAGES.map((st) => `<div><span class="stage st${STAGES.indexOf(st)}">${st}</span><b>${r.byStage[st].length}</b><small>${STAGE_DEF[st]}</small></div>`).join("")}</div>
       <div class="tiles" style="margin-top:.8rem">
         <div class="tile"><div class="label">Accounts</div><div class="value">${r.accs.length}</div><div class="sub">${r.high.length} high potential</div></div>
@@ -1100,10 +1103,16 @@
     </div>
 
     <div class="card"><div class="row"><h2>Accounts by stage</h2><span class="spacer"></span>
-      ${accs.some((a) => a.district) ? `<label class="small">View <select id="a-view"><option value="district" ${mpView === "district" ? "selected" : ""}>Districts</option><option value="cards" ${mpView === "cards" ? "selected" : ""}>All account cards</option></select></label>` : ""}
+      <label class="small">View <select id="a-view">${[...(hasDist ? [["district", "Districts"]] : []), ["compact", "Account names"], ["cards", "Full cards"]]
+        .map(([v, l]) => `<option value="${v}" ${view === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="small">Potential <select id="a-filter">${[["all", "All"], ...POTENTIAL.map((x) => [x, x])].map(([v, l]) => `<option value="${v}" ${mpPot === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
       <div class="board">${STAGES.map((st, si) => { const xs = accs.filter((a) => a.stage === st).sort((a, b) => POTENTIAL.indexOf(a.potential) - POTENTIAL.indexOf(b.potential) || a.name.localeCompare(b.name));
-        if (mpView === "district" && accs.some((a) => a.district)) { // stage → districts with the number of LACs; tap a district for the MLA names
+        if (view === "compact") { // crisp list: account name and a button to shift it to the next stage
+          return `<div class="col"><div class="col-h st${si}"><b>${st}</b> <span>${xs.length}</span><small>${STAGE_DEF[st]}</small></div>
+            ${xs.map((a) => `<div class="acc-line ${a.potential === "High" ? "hi" : ""}"><span class="nm" title="${esc(a.type || "")}">${esc(accLabel(a))}</span>
+              <span class="mv">${si > 0 ? `<button type="button" class="small secondary" data-amv="${a.id}|-1" title="Back to ${STAGES[si - 1]}" aria-label="Back to ${STAGES[si - 1]}">◀</button>` : ""}${si < STAGES.length - 1 ? `<button type="button" class="small" data-amv="${a.id}|1" title="Move to ${STAGES[si + 1]}" aria-label="Move to ${STAGES[si + 1]}">▶</button>` : ""}</span></div>`).join("") || `<p class="small muted">None</p>`}</div>`;
+        }
+        if (view === "district") { // stage → districts with the number of LACs; tap a district for the MLA names
           const ds = [...new Set(xs.map((a) => a.district || "Other"))].sort(distSort);
           return `<div class="col"><div class="col-h st${si}"><b>${st}</b> <span>${xs.length}</span><small>${STAGE_DEF[st]}</small></div>
             ${ds.map((d) => { const n = xs.filter((a) => (a.district || "Other") === d).length;
@@ -1147,7 +1156,7 @@
               <label>Notes<input data-af="notes" value="${esc(a.notes)}" /></label></div>
               <button class="small" data-asave="${a.id}">Save</button></div>
           </div>`; }).join("") || `<p class="small muted">None</p>`}</div>`; }).join("")}</div>
-      <p class="small muted">${mpView === "district" && accs.some((a) => a.district) ? "Numbers are LACs (accounts) in each district at that stage – tap a district to see the MLAs. " : ""}Stage changes are dated so weekly and monthly movement can be measured. Visits are logged in Daily visits.</p>
+      <p class="small muted">${view === "district" ? "Numbers are LACs (accounts) in each district at that stage – tap a district to see the MLAs. " : view === "compact" ? "▶ moves an account to the next stage, ◀ back. Use View → Full cards to edit details. " : ""}Stage changes are dated so weekly and monthly movement can be measured. Visits are logged in Daily visits.</p>
       <div id="dist-pop" class="modal" hidden></div>
     </div>
 
