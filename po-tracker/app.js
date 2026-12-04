@@ -188,7 +188,7 @@
   const MISS_REASONS = ["Client not available", "Client postponed / cancelled", "Rescheduled by me", "Urgent work / other priority",
     "Travel or logistics", "Not attempted"];
   function planOutcome(o, d) {
-    const e = S.daily[d]?.[o] || {}; const plan = e.planItems || [];
+    const e = S.daily[d]?.[o] || {}; const plan = (e.planItems || []).filter((x) => !x.extra);
     const met = S.touches.filter((t) => t.owner === o && t.date === d && isF2F(t));
     const sameName = (t, x) => !x.accountId && x.name && accName(t.accountId).toLowerCase() === x.name.toLowerCase();
     const items = plan.map((x, i) => {
@@ -255,7 +255,7 @@
     const sayDoPct = sdPlan ? sdMet / sdPlan * 100 : NaN;
 
     // LT Deck use over the same 6 working days
-    const tWin = S.touches.filter((t) => t.owner === o && vDays.includes(t.date));
+    const tWin = S.touches.filter((t) => t.owner === o && vDays.includes(t.date) && Array.isArray(t.deck));
     const tDeck = tWin.filter((t) => (t.deck || []).length);
     const deckPct = tWin.length ? tDeck.length / tWin.length * 100 : NaN;
 
@@ -289,7 +289,7 @@
     const gap = S.settings.touchGapDays;
     const untouched = accs.filter((a) => { const lt = lastTouch(a.id); return !lt ? diffDays(D, a.createdAt || D) >= gap : diffDays(D, lt) >= gap; });
     const dueActions = accs.filter((a) => a.nextDate && a.nextDate <= D);
-    const t30 = S.touches.filter((t) => (o === "all" || t.owner === o) && t.date >= m30 && t.date <= D);
+    const t30 = S.touches.filter((t) => (o === "all" || t.owner === o) && t.date >= m30 && t.date <= D && Array.isArray(t.deck));
     const deck30 = t30.length ? t30.filter((t) => (t.deck || []).length).length / t30.length * 100 : NaN;
     const deckItems = Object.fromEntries(DECK.map(([k]) => [k, t30.filter((t) => (t.deck || []).includes(k)).length]));
     return { accs, byStage, movesWeek: movesIn(wk), movesMonth: movesIn(m30), untouched, dueActions, t30, deck30, deckItems,
@@ -381,21 +381,21 @@
   const clampD = (d) => (d < PERIOD.start ? PERIOD.start : d > PERIOD.end ? PERIOD.end : d);
   let D = clampD(todayStr());
   let selOwner = S.settings.deviceOwner || "head";
-  const views = { dashboard, daily, master, pipeline, orders, dues, subs, review, ethics, sync, settings };
+  const views = { master, visits, dashboard, daily, pipeline, orders, dues, subs, review, ethics, sync, settings };
 
-  const OFFICER_HIDDEN = ["ethics"];
+  const OFFICER_HIDDEN = ["dashboard", "daily", "pipeline", "orders", "dues", "subs", "review", "ethics"];
   function render() {
     stCache = {};
     if (isOfficer()) selOwner = me();
-    let tab = (location.hash || "#dashboard").slice(1);
-    if (isOfficer() && OFFICER_HIDDEN.includes(tab)) tab = "dashboard";
+    let tab = (location.hash || "#master").slice(1);
+    if (!views[tab] || (isOfficer() && OFFICER_HIDDEN.includes(tab))) tab = "master";
     $$("nav#tabs a").forEach((a) => { a.hidden = isOfficer() && OFFICER_HIDDEN.includes(a.getAttribute("href").slice(1)); });
     $("#role-badge").innerHTML = isOfficer() ? `<span class="role">Sales officer module · ${esc(ownerName(me()))}</span>` : "";
-    const fn = views[tab] || dashboard;
-    $$("nav#tabs a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + (views[tab] ? tab : "dashboard")));
+    const fn = views[tab];
+    $$("nav#tabs a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + tab));
     $("#as-of").value = D;
     $("#view").innerHTML = fn();
-    bind[views[tab] ? tab : "dashboard"]?.();
+    bind[tab]?.();
   }
   const bind = {};
   function ownerTabs(includeAll = false) {
@@ -965,6 +965,97 @@
     save(); return res;
   }
 
+  // ----- Daily visits: customer, status (from Master Plan), activity, task, done? -----
+  const ACTIVITIES = ["Reach", "Convert", "Retain"];
+  function visits() {
+    if (selOwner === "all") selOwner = me();
+    const o = selOwner; const e = S.daily[D]?.[o] || {}; const rows = e.planItems || [];
+    const planned = rows.filter((x) => !x.extra).length; const done = rows.filter((x) => x.done).length;
+    const sd = planOutcome(o, D); const rt = sayDoRating(sd); const closed = !!e.closedAt;
+    const blanks = Math.max(1, 4 - rows.length);
+    const row = (x) => {
+      x = x || {}; const a = x.accountId ? S.accounts.find((y) => y.id === x.accountId) : null;
+      return `<tr data-pid="${x.pid || ""}">
+        <td data-label="Customer"><select data-v="acc"><option value="">— choose customer —</option>${accountOpts(o, x.accountId)}<option value="__new">+ Not in Master Plan…</option></select>
+          <input data-v="name" placeholder="New customer name" hidden /></td>
+        <td data-label="Status">${a ? `${stageChip(a.stage)}${a.district ? `<span class="cell-val">${esc(a.district)}</span>` : ""}` : `<span class="muted small">from Master Plan</span>`}</td>
+        <td data-label="Activity"><select data-v="act"><option value="">—</option>${ACTIVITIES.map((t) => `<option ${x.activity === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+        <td data-label="Task"><input data-v="task" value="${esc(x.purpose || "")}" placeholder="Task for this visit" /></td>
+        <td data-label="Done" class="done-cell"><label class="yes"><input type="checkbox" data-v="done" ${x.done ? "checked" : ""} ${x.accountId ? "" : "disabled"} /> Yes</label>
+          ${x.extra ? `<span class="cell-val">added after the plan</span>` : ""}
+          ${closed && x.accountId && !x.done && !x.extra ? `<select data-v="why"><option value="">reason not done…</option>${MISS_REASONS.map((m) => `<option ${x.missReason === m ? "selected" : ""}>${m}</option>`).join("")}</select>` : ""}</td></tr>`;
+    };
+    return `${isOfficer() ? "" : ownerTabs()}
+    ${!isWork(D) ? `<div class="banner">${fmtDay(D)} is not a working day.</div>` : ""}
+    <div class="card">
+      <div class="row"><h2>Daily customer visits · ${esc(ownerName(o))} · ${fmtDay(D)}</h2></div>
+      <p class="small muted">4 customer visits a day are mandatory. Plan them in the morning (Reach, Convert or Retain), tick <b>Yes</b> as each visit is done, and submit the day in the evening.</p>
+      <div class="row visit-sum">
+        ${tag(planned >= 4 ? "g" : "r", `Planned ${planned} / 4`)} ${tag(done >= 4 ? "g" : done ? "a" : "r", `Done ${done} / 4`)}
+        ${sd.hasPlan ? `<span>Say/Do ${tag(rt.st, sayDoLine(sd))} ${starTxt(rt.stars)}</span>` : ""}
+        ${e.huddleAt ? `<span class="small muted">Plan saved ${e.huddleAt.slice(11, 16)}</span>` : ""}${closed ? `<span class="small muted"> · Day submitted ${e.closedAt.slice(11, 16)}</span>` : ""}
+      </div>
+      <div class="table-wrap"><table class="visit-table"><thead><tr><th>Customer</th><th>Status</th><th>Activity</th><th>Task</th><th>Done</th></tr></thead>
+        <tbody>${rows.map(row).join("")}${Array.from({ length: blanks }, () => row(null)).join("")}</tbody></table></div>
+      <p class="small muted">Status comes from the customer's Master Plan stage. A customer not in the Master Plan is added to it as Sprouting.</p>
+      <div class="row">
+        ${e.huddleAt ? "" : `<button id="v-plan" type="button">Save morning plan</button>`}
+        <button id="v-close" type="button" class="${e.huddleAt ? "" : "secondary"}">${closed ? "Update day" : "Submit day"}</button>
+        ${isOfficer() ? `<button id="v-send" type="button" class="secondary">Send update to ${esc(ownerName(headId()))}</button>` : ""}
+      </div>
+    </div>`;
+  }
+  // Writes the table into the day's plan; a ticked visit is recorded as a face-to-face meeting with that customer.
+  function collectVisits(o) {
+    const e = entry(D, o); const old = e.planItems || []; const out = [];
+    $$(".visit-table tbody tr").forEach((tr) => {
+      const v = (k) => tr.querySelector(`[data-v="${k}"]`);
+      const prev = old.find((x) => x.pid && x.pid === tr.dataset.pid) || {};
+      let accId = v("acc").value;
+      if (accId === "__new") {
+        const nm = v("name").value.trim(); if (!nm) return;
+        let a = S.accounts.find((x) => x.owner === o && !x.archived && x.name.toLowerCase() === nm.toLowerCase());
+        if (!a) { a = { id: uid(), owner: o, name: nm, type: "Other", potential: "Medium", stage: "Sprouting", stageDate: D, history: [], createdAt: D, updatedAt: localStamp(),
+          nextAction: "", nextDate: "", contact: "", city: "", notes: "Added from daily visits" }; S.accounts.push(a); }
+        accId = a.id;
+      }
+      if (!accId) return;
+      const it = { ...prev, pid: prev.pid || uid(), accountId: accId, name: "", activity: v("act").value, purpose: v("task").value.trim(), done: !!(v("done") && v("done").checked) };
+      if (v("why")) it.missReason = v("why").value;
+      if (!prev.pid && e.huddleAt) it.extra = true;
+      out.push(it);
+    });
+    e.planItems = out;
+    const keep = new Set();
+    for (const it of out) if (it.done) {
+      keep.add(it.pid); const a = S.accounts.find((x) => x.id === it.accountId);
+      let t = S.touches.find((x) => x.planRef === it.pid);
+      if (!t) S.touches.push(t = { id: uid(), owner: o, date: D, type: "F2F visit", planRef: it.pid, stageFrom: a.stage, stageTo: a.stage });
+      t.accountId = it.accountId; t.activity = it.activity; t.outcome = it.purpose;
+    }
+    S.touches = S.touches.filter((t) => !(t.owner === o && t.date === D && t.planRef && !keep.has(t.planRef)));
+    return e;
+  }
+  bind.visits = () => {
+    bindOwnerTabs(); const o = selOwner;
+    $$(".visit-table [data-v]").forEach((el) => el.onchange = () => {
+      if (el.dataset.v === "acc" && el.value === "__new") { const n = el.parentElement.querySelector('[data-v="name"]'); n.hidden = false; n.focus(); return; }
+      collectVisits(o); save(); render();
+    });
+    if ($("#v-plan")) $("#v-plan").onclick = () => {
+      const e = collectVisits(o); e.huddleAt = e.huddleAt || localStamp(); save();
+      const n = (e.planItems || []).length; toast(n < 4 ? `Plan saved – only ${n} visit(s); 4 are mandatory` : `Plan saved – ${n} visits`); render();
+    };
+    $("#v-close").onclick = () => {
+      const e = collectVisits(o); if (!e.huddleAt && (e.planItems || []).length) e.huddleAt = localStamp();
+      e.visitCount = S.touches.filter((t) => t.owner === o && t.date === D && isF2F(t)).length;
+      e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp();
+      const sd = planOutcome(o, D); e.sayDo = { planned: sd.planned, met: sd.met, ratio: sd.ratio }; save();
+      toast(`Day submitted: ${e.visitCount} visit(s)${e.visitCount < 4 ? " – below the mandatory 4" : ""} · Say/Do ${sayDoLine(sd)}${sd.open ? ` · ${sd.open} not done – pick a reason` : ""}`); render();
+    };
+    if ($("#v-send")) $("#v-send").onclick = async () => { collectVisits(o); save(); await sendUpdate(me()); };
+  };
+
   // ----- Master Plan (Reach) -----
   let mpPot = "all";
   let distPop = null; // {st, d} of the district pop-up to keep open after a stage move
@@ -1007,31 +1098,6 @@
         ${team().map((o) => { const x = reach(o.id, D); return `<tr><td>${esc(o.name)}</td>${STAGES.map((st) => `<td class="num">${x.byStage[st].length}</td>`).join("")}<td class="num"><b>${x.accs.length}</b></td><td class="num">${x.movesMonth}</td><td class="num">${x.untouched.length}</td><td class="num">${pct(x.deck30)}</td></tr>`; }).join("")}
       </tbody></table></div>` : ""}
     </div>
-
-    <div class="card no-print"><h2>Add Master Plan account</h2><div class="form">
-      <label>Owner<select id="a-owner">${ownerOpts(showOwner ? S.settings.deviceOwner : selOwner)}</select></label>
-      <label>Customer / firm<input id="a-name" /></label>
-      <label>Type<select id="a-type">${ACC_TYPES.map((x) => `<option>${x}</option>`).join("")}</select></label>
-      <label>Key person<input id="a-contact" /></label>
-      <label>City / area<input id="a-city" /></label>
-      <label>LAC (constituency)<input id="a-lac" /></label>
-      <label>District<input id="a-district" list="dist-list" /></label>
-      <datalist id="dist-list">${DIST_ORDER.filter((d) => d !== "Calicut" && d !== "Kasaragod").map((d) => `<option value="${d}">`).join("")}</datalist>
-      <label>Potential<select id="a-pot">${POTENTIAL.map((x) => `<option>${x}</option>`).join("")}</select></label>
-      <label>Stage<select id="a-stage">${STAGES.map((x) => `<option title="${STAGE_DEF[x]}">${x}</option>`).join("")}</select></label>
-      <label>Next action<input id="a-next" /></label>
-      <label>Next action date<input id="a-nextd" type="date" /></label>
-      <button id="a-add" type="button">Add</button></div></div>
-
-    <div class="card no-print"><h2>Import accounts from a sheet</h2>
-      <p class="small muted">Choose one or more CSV files, or copy the rows from Excel / Google Sheets and paste them below (first row = headings).
-      Columns read: Owner, ${IMPORT_COLS.map(([, l]) => l).join(", ")}. For a whole-team file, choose <b>Owner column in the file</b> and put each person's name (or first name) in an Owner column.
-      An account already in that person's Master Plan with the same customer name is updated, not duplicated.</p>
-      <div class="form"><label>Import into<select id="im-owner">${importOwnerOpts(showOwner ? "*" : selOwner)}</select></label>
-        <label>CSV file(s)<input id="im-file" type="file" multiple accept=".csv,text/csv,text/plain" /></label></div>
-      <textarea id="im-text" placeholder="…or paste rows here"></textarea>
-      <div class="row"><button id="im-go" type="button">Import</button><button id="im-tpl" type="button" class="secondary">Download blank template</button></div>
-      ${importMsg.master ? `<p class="small">${esc(importMsg.master)}</p>` : ""}</div>
 
     <div class="card"><div class="row"><h2>Accounts by stage</h2><span class="spacer"></span>
       ${accs.some((a) => a.district) ? `<label class="small">View <select id="a-view"><option value="district" ${mpView === "district" ? "selected" : ""}>Districts</option><option value="cards" ${mpView === "cards" ? "selected" : ""}>All account cards</option></select></label>` : ""}
@@ -1081,9 +1147,34 @@
               <label>Notes<input data-af="notes" value="${esc(a.notes)}" /></label></div>
               <button class="small" data-asave="${a.id}">Save</button></div>
           </div>`; }).join("") || `<p class="small muted">None</p>`}</div>`; }).join("")}</div>
-      <p class="small muted">${mpView === "district" && accs.some((a) => a.district) ? "Numbers are LACs (accounts) in each district at that stage – tap a district to see the MLAs. " : ""}Stage changes are dated so weekly and monthly movement can be measured. Meetings are logged in Huddle &amp; Close.</p>
+      <p class="small muted">${mpView === "district" && accs.some((a) => a.district) ? "Numbers are LACs (accounts) in each district at that stage – tap a district to see the MLAs. " : ""}Stage changes are dated so weekly and monthly movement can be measured. Visits are logged in Daily visits.</p>
       <div id="dist-pop" class="modal" hidden></div>
-    </div>`;
+    </div>
+
+    <div class="card no-print"><h2>Add Master Plan account</h2><div class="form">
+      <label>Owner<select id="a-owner">${ownerOpts(showOwner ? S.settings.deviceOwner : selOwner)}</select></label>
+      <label>Customer / firm<input id="a-name" /></label>
+      <label>Type<select id="a-type">${ACC_TYPES.map((x) => `<option>${x}</option>`).join("")}</select></label>
+      <label>Key person<input id="a-contact" /></label>
+      <label>City / area<input id="a-city" /></label>
+      <label>LAC (constituency)<input id="a-lac" /></label>
+      <label>District<input id="a-district" list="dist-list" /></label>
+      <datalist id="dist-list">${DIST_ORDER.filter((d) => d !== "Calicut" && d !== "Kasaragod").map((d) => `<option value="${d}">`).join("")}</datalist>
+      <label>Potential<select id="a-pot">${POTENTIAL.map((x) => `<option>${x}</option>`).join("")}</select></label>
+      <label>Stage<select id="a-stage">${STAGES.map((x) => `<option title="${STAGE_DEF[x]}">${x}</option>`).join("")}</select></label>
+      <label>Next action<input id="a-next" /></label>
+      <label>Next action date<input id="a-nextd" type="date" /></label>
+      <button id="a-add" type="button">Add</button></div></div>
+
+    <div class="card no-print"><h2>Import accounts from a sheet</h2>
+      <p class="small muted">Choose one or more CSV files, or copy the rows from Excel / Google Sheets and paste them below (first row = headings).
+      Columns read: Owner, ${IMPORT_COLS.map(([, l]) => l).join(", ")}. For a whole-team file, choose <b>Owner column in the file</b> and put each person's name (or first name) in an Owner column.
+      An account already in that person's Master Plan with the same customer name is updated, not duplicated.</p>
+      <div class="form"><label>Import into<select id="im-owner">${importOwnerOpts(showOwner ? "*" : selOwner)}</select></label>
+        <label>CSV file(s)<input id="im-file" type="file" multiple accept=".csv,text/csv,text/plain" /></label></div>
+      <textarea id="im-text" placeholder="…or paste rows here"></textarea>
+      <div class="row"><button id="im-go" type="button">Import</button><button id="im-tpl" type="button" class="secondary">Download blank template</button></div>
+      ${importMsg.master ? `<p class="small">${esc(importMsg.master)}</p>` : ""}</div>`;
   }
   bind.master = () => {
     bindOwnerTabs();
@@ -1625,7 +1716,7 @@
     $("#bk-exp").onclick = () => download(`po-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
     if (isOfficer()) {
       $("#off-reset").onclick = () => { if (!confirm("Remove the officer setup and erase all data on this phone? Send your latest update first.") || !confirm("Really erase?")) return;
-        S = defaults(); stampChanges(true); save(); location.hash = "#dashboard"; render(); };
+        S = defaults(); stampChanges(true); save(); location.hash = "#master"; render(); };
       return;
     }
     const qcheck = () => { $("#q-check").innerHTML = S.owners.map((o) => { const t = num(o.q[2]) + num(o.q[3]);

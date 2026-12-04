@@ -156,3 +156,18 @@ button.dist:hover { border-color: var(--brand); opacity: 1; }
 .modal.lock { background: var(--brand); align-items: center; padding: 1rem; z-index: 50; }
 #role-badge { margin-top: .3rem; }
 .role { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--brand); background: #e8eef7; border: 1px solid #b9c8de; border-radius: 999px; padding: .1rem .6rem; }
+
+/* Daily visits */
+.visit-sum { gap: .6rem; margin: .4rem 0 .6rem; }
+.visit-table select, .visit-table input[type="text"], .visit-table input:not([type]) { width: 100%; min-width: 9rem; }
+.visit-table td { vertical-align: middle; }
+.visit-table .done-cell { white-space: nowrap; }
+label.yes { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; }
+label.yes input { width: 1.4rem; height: 1.4rem; }
+@media (max-width: 640px) { /* each visit becomes a small card on phones */
+  .visit-table thead { display: none; }
+  .visit-table tr { display: block; border: 1px solid var(--line); border-radius: 8px; margin-bottom: .6rem; padding: .3rem .5rem; }
+  .visit-table td { display: flex; justify-content: space-between; align-items: center; gap: .5rem; border: 0; padding: .25rem 0; }
+  .visit-table td::before { content: attr(data-label); font-size: .78rem; font-weight: 700; color: var(--ink-2); min-width: 4.5rem; }
+  .visit-table td > select, .visit-table td > input { flex: 1; }
+}

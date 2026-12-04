@@ -68,6 +68,22 @@ Master Plan accounts can carry **LAC** (constituency), **District**, **Territory
   Sales Owner, Business Associate, Status, Estimated Value). Rows are matched by LAC first, so re-importing updates.
 - An import never moves an account's stage backwards and never blanks a field with an empty cell.
 
+## Daily visits (Customer Visit module)
+
+The app opens on **Master Plan** (accounts by stage first; *Add Master Plan account* and *Import accounts* below it).
+The second page, **Daily visits**, is the daily report – one row per customer visit:
+
+| Customer | Status | Activity | Task | Done |
+|---|---|---|---|---|
+| Master Plan account, or "+ Not in Master Plan…" (added as Sprouting) | the account's Master Plan stage, automatically | Reach / Convert / Retain | what is to be done | tick **Yes** when visited |
+
+- 4 visits a day are mandatory: the page shows *Planned n / 4* and *Done n / 4* in red until met.
+- **Save morning plan** fixes the day's plan (the Say). Visits added later count as visits but not towards Say/Do.
+- **Submit day** in the evening records the visits and the Say/Do rating; for each planned visit not done, pick a reason.
+- A ticked visit is recorded as a face-to-face meeting with that customer, so it feeds the scorecard, Master Plan
+  "last met" and the Head's master copy via Sync.
+- **Sales officers' phones show only Master Plan, Daily visits, Sync and Settings.** The Head's phone keeps every page.
+
 ## Say/Do ratio (plan vs actual)
 
 The morning visit plan is the **Say**; clients actually met are the **Do**. At the evening close each planned client shows
