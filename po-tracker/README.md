@@ -100,6 +100,8 @@ The second page, **Daily visits**, is the daily report – one row per customer 
 - **Save morning plan** fixes the day's plan (the Say). Visits added later count as visits but not towards Say/Do; if the
   plan is never saved, the day's visits still count but the day counts as *no plan* (0 of 4) for Say/Do.
 - **Submit day** in the evening records the visits and the Say/Do rating; for each planned visit not done, pick a reason.
+- **Convert visits name the project:** choosing *Convert* shows a dropdown of that customer's projects with their current
+  stage (open projects first), or *+ New project for this customer…* (added to Projects as Identified, linked to the customer).
 - A ticked visit is recorded as a face-to-face meeting with that customer, so it feeds the scorecard, Master Plan
   "last met" and the Head's master copy via Sync.
 - **Sales officers' phones show only Master Plan, Daily visits, Sync and Settings.** The Head's phone keeps every page.

@@ -187,3 +187,5 @@ label.yes input { width: 1.4rem; height: 1.4rem; }
 .num-strip span { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: #fff; }
 .num-strip span.a { color: #3b2a00; } .num-strip span.na { color: var(--muted); background: #e7eaee; }
 .score-table tr.total td { border-top: 2px solid var(--line); background: #f8f9fa; }
+.proj-pick { margin-top: .35rem; width: 100%; }
+@media (max-width: 640px) { .visit-table td[data-label="Activity"] { flex-wrap: wrap; } .visit-table td[data-label="Activity"] .cell-val { flex-basis: 100%; text-align: right; } }

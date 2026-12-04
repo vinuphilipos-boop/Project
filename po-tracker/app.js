@@ -1046,6 +1046,14 @@
 
   // ----- Daily visits: customer, status (from Master Plan), activity, task, done? -----
   const ACTIVITIES = ["Reach", "Convert", "Retain"];
+  function accountProjects(a) {
+    if (!a) return [];
+    const nm = a.name.toLowerCase();
+    return S.projects.filter((x) => x.owner === a.owner && (x.accountId === a.id || (!x.accountId && (x.customer || "").toLowerCase() === nm)))
+      .sort((x, y) => (x.status === "open" ? 0 : 1) - (y.status === "open" ? 0 : 1) || PSTAGES.indexOf(y.stage) - PSTAGES.indexOf(x.stage) || num(y.value) - num(x.value));
+  }
+  const stageTagP = (x) => `<b>${esc(projStatus(x))}</b>${x.closeDate ? ` · exp. ${fmtD(x.closeDate)}` : ""}`;
+  const projStatus = (x) => (x.status === "open" ? x.stage : x.status === "won" ? "Won" : "Lost");
   function visits() {
     if (selOwner === "all") selOwner = me();
     const o = selOwner; const e = S.daily[D]?.[o] || {}; const rows = e.planItems || [];
@@ -1058,7 +1066,13 @@
         <td data-label="Customer"><select data-v="acc"><option value="">— choose customer —</option>${accountOpts(o, x.accountId)}<option value="__new">+ Not in Master Plan…</option></select>
           <input data-v="name" placeholder="New customer name" hidden /></td>
         <td data-label="Status">${a ? `${stageChip(a.stage)}${a.district ? `<span class="cell-val">${esc(a.district)}</span>` : ""}` : `<span class="muted small">from Master Plan</span>`}</td>
-        <td data-label="Activity"><select data-v="act"><option value="">—</option>${ACTIVITIES.map((t) => `<option ${x.activity === t ? "selected" : ""}>${t}</option>`).join("")}</select></td>
+        <td data-label="Activity"><select data-v="act"><option value="">—</option>${ACTIVITIES.map((t) => `<option ${x.activity === t ? "selected" : ""}>${t}</option>`).join("")}</select>
+          ${x.activity === "Convert" && a ? (() => { const ps = accountProjects(a); const cur = ps.find((y) => y.id === x.projectId);
+            return `<select data-v="proj" class="proj-pick" aria-label="Project"><option value="">${ps.length ? `— choose project (${ps.length}) —` : "— no projects yet —"}</option>
+              ${ps.map((y) => `<option value="${y.id}" ${y.id === x.projectId ? "selected" : ""}>${esc(y.name)} · ${projStatus(y)}${num(y.value) ? ` · ${cr(num(y.value))}` : ""}</option>`).join("")}
+              <option value="__newp">+ New project for this customer…</option></select>
+              <input data-v="pname" class="proj-pick" placeholder="New project name" hidden />
+              ${cur ? `<span class="cell-val">Project stage: ${stageTagP(cur)}</span>` : ""}`; })() : ""}</td>
         <td data-label="Task"><input data-v="task" value="${esc(x.purpose || "")}" placeholder="Task for this visit" /></td>
         <td data-label="Done" class="done-cell"><label class="yes"><input type="checkbox" data-v="done" ${x.done ? "checked" : ""} ${x.accountId ? "" : "disabled"} /> Yes</label>
           ${x.extra ? `<span class="cell-val">added after the plan</span>` : ""}
@@ -1100,6 +1114,17 @@
       }
       if (!accId) return;
       const it = { ...prev, pid: prev.pid || uid(), accountId: accId, name: "", activity: v("act").value, purpose: v("task").value.trim(), done: !!(v("done") && v("done").checked) };
+      if (it.activity !== "Convert" || accId !== prev.accountId) delete it.projectId;
+      if (it.activity === "Convert" && v("proj")) {
+        let pid = v("proj").value;
+        if (pid === "__newp") {
+          const pn = v("pname") && v("pname").value.trim(); const a = S.accounts.find((x) => x.id === accId);
+          if (pn) { const np = { id: uid(), owner: o, name: pn, accountId: accId, customer: a ? a.name : "", segment: "", value: 0, stage: "Identified", qualified: true,
+            closeDate: "", status: "open", stageDate: D, createdAt: D, dm: "", competitor: "", pricePos: "", nextMove: it.purpose, notes: "Added from daily visits" };
+            S.projects.push(np); pid = np.id; } else pid = prev.projectId || "";
+        }
+        if (pid) it.projectId = pid; else delete it.projectId;
+      }
       if (v("why")) it.missReason = v("why").value;
       if (!prev.pid && e.huddleAt) it.extra = true;
       out.push(it);
@@ -1110,7 +1135,7 @@
       keep.add(it.pid); const a = S.accounts.find((x) => x.id === it.accountId);
       let t = S.touches.find((x) => x.planRef === it.pid);
       if (!t) S.touches.push(t = { id: uid(), owner: o, date: D, type: "F2F visit", planRef: it.pid, stageFrom: a.stage, stageTo: a.stage });
-      t.accountId = it.accountId; t.activity = it.activity; t.outcome = it.purpose;
+      t.accountId = it.accountId; t.activity = it.activity; t.outcome = it.purpose; t.projectId = it.projectId || "";
     }
     S.touches = S.touches.filter((t) => !(t.owner === o && t.date === D && t.planRef && !keep.has(t.planRef)));
     return e;
@@ -1119,6 +1144,7 @@
     bindOwnerTabs(); const o = selOwner;
     $$(".visit-table [data-v]").forEach((el) => el.onchange = () => {
       if (el.dataset.v === "acc" && el.value === "__new") { const n = el.parentElement.querySelector('[data-v="name"]'); n.hidden = false; n.focus(); return; }
+      if (el.dataset.v === "proj" && el.value === "__newp") { const n = el.parentElement.querySelector('[data-v="pname"]'); n.hidden = false; n.focus(); return; }
       collectVisits(o); save(); render();
     });
     if ($("#v-plan")) $("#v-plan").onclick = () => {
@@ -1131,7 +1157,8 @@
       e.visitCount = S.touches.filter((t) => t.owner === o && t.date === D && isF2F(t)).length;
       e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp();
       const sd = planOutcome(o, D); e.sayDo = { planned: sd.planned, met: sd.met, ratio: sd.ratio }; save();
-      toast(`Day submitted: ${e.visitCount} visit(s)${e.visitCount < 4 ? " – below the mandatory 4" : ""} · Say/Do ${sayDoLine(sd)}${sd.open ? ` · ${sd.open} not done – pick a reason` : ""}`); render();
+      const noProj = (e.planItems || []).filter((x) => x.activity === "Convert" && !x.projectId).length;
+      toast(`${noProj ? `${noProj} Convert visit(s) without a project · ` : ""}Day submitted: ${e.visitCount} visit(s)${e.visitCount < 4 ? " – below the mandatory 4" : ""} · Say/Do ${sayDoLine(sd)}${sd.open ? ` · ${sd.open} not done – pick a reason` : ""}`); render();
     };
     if ($("#v-send")) $("#v-send").onclick = async () => { collectVisits(o); save(); await sendUpdate(me()); };
   };
