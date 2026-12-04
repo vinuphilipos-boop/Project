@@ -1,7 +1,7 @@
 {
-  "name": "PO Tracker – Sales Team Scorecard",
-  "short_name": "PO Tracker",
-  "description": "Daily Performance Obligation scorecard for the sales team.",
+  "name": "Meetings Tracker",
+  "short_name": "Meetings Tracker",
+  "description": "Master Plan and daily customer visits for the sales team.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

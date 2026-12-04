@@ -1,4 +1,4 @@
-# PO Tracker – daily sales team scorecard
+# Meetings Tracker (formerly PO Tracker)
 
 An installable app (works offline) for running the team plan from the **"Winning together under the new
 Performance Obligations"** kick-off deck. It tracks the Sales Head and three direct reports every day
@@ -68,6 +68,25 @@ Master Plan accounts can carry **LAC** (constituency), **District**, **Territory
   Sales Owner, Business Associate, Status, Estimated Value). Rows are matched by LAC first, so re-importing updates.
 - An import never moves an account's stage backwards and never blanks a field with an empty cell.
 
+## What is in the app now
+
+**Master Plan · Daily visits · Scorecard · Projects · Sync · Settings** (sales officers: Master Plan, Daily visits,
+Scorecard, Sync, Settings). Huddle & Close, the old multi-indicator scorecard, Orders, Collections, Offers, Saturday
+review and Work ethic are parked – their code and data are kept, but they are not shown – to be rebuilt later.
+
+## Scorecard (daily customer visits, week or month)
+
+Per sales officer, for the chosen week (Mon–Sat) or month, counting working days so far from *Settings → Daily visits
+measured from*:
+
+- **Visits vs required** – visits ticked Yes against 4 × working days, and the average per day (Green 4+, Amber 3+).
+- **Days with 4+ visits**, **Days submitted** (evening submit done).
+- **Say/Do** – planned visits that were done; a day without a saved morning plan counts as 0 of 4.
+- **Reach · Convert · Retain** split, **customers met**, and a **day-by-day** strip with the number of visits each day.
+- **Why planned visits were missed** – the reasons given, counted.
+
+The app's web address stays `/po-tracker/` so existing installs and data keep working.
+
 ## Daily visits (Customer Visit module)
 
 The app opens on **Master Plan** (accounts by stage first; *Add Master Plan account* and *Import accounts* below it).
@@ -78,7 +97,8 @@ The second page, **Daily visits**, is the daily report – one row per customer 
 | Master Plan account, or "+ Not in Master Plan…" (added as Sprouting) | the account's Master Plan stage, automatically | Reach / Convert / Retain | what is to be done | tick **Yes** when visited |
 
 - 4 visits a day are mandatory: the page shows *Planned n / 4* and *Done n / 4* in red until met.
-- **Save morning plan** fixes the day's plan (the Say). Visits added later count as visits but not towards Say/Do.
+- **Save morning plan** fixes the day's plan (the Say). Visits added later count as visits but not towards Say/Do; if the
+  plan is never saved, the day's visits still count but the day counts as *no plan* (0 of 4) for Say/Do.
 - **Submit day** in the evening records the visits and the Say/Do rating; for each planned visit not done, pick a reason.
 - A ticked visit is recorded as a face-to-face meeting with that customer, so it feeds the scorecard, Master Plan
   "last met" and the Head's master copy via Sync.

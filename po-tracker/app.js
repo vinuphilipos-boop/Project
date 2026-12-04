@@ -1,4 +1,4 @@
-/* PO Tracker – daily Performance Obligation scorecard (Reach · Convert · Retain).
+/* Meetings Tracker – daily Performance Obligation scorecard (Reach · Convert · Retain).
    All data stays in this browser (localStorage). Values are in Rs crore unless stated. */
 (() => {
   "use strict";
@@ -381,14 +381,16 @@
   const clampD = (d) => (d < PERIOD.start ? PERIOD.start : d > PERIOD.end ? PERIOD.end : d);
   let D = clampD(todayStr());
   let selOwner = S.settings.deviceOwner || "head";
-  const views = { master, visits, dashboard, daily, pipeline, orders, dues, subs, review, ethics, sync, settings };
+  const views = { master, visits, score, dashboard, daily, pipeline, orders, dues, subs, review, ethics, sync, settings };
 
-  const OFFICER_HIDDEN = ["dashboard", "daily", "pipeline", "orders", "dues", "subs", "review", "ethics"];
+  // Parked for now (to be rebuilt later): the full scorecard, Huddle & Close, Orders, Collections, Offers, Saturday review, Work ethic
+  const PARKED = ["dashboard", "daily", "orders", "dues", "subs", "review", "ethics"];
+  const OFFICER_HIDDEN = [...PARKED, "pipeline"];
   function render() {
     stCache = {};
     if (isOfficer()) selOwner = me();
     let tab = (location.hash || "#master").slice(1);
-    if (!views[tab] || (isOfficer() && OFFICER_HIDDEN.includes(tab))) tab = "master";
+    if (!views[tab] || PARKED.includes(tab) || (isOfficer() && OFFICER_HIDDEN.includes(tab))) tab = "master";
     $$("nav#tabs a").forEach((a) => { a.hidden = isOfficer() && OFFICER_HIDDEN.includes(a.getAttribute("href").slice(1)); });
     $("#role-badge").innerHTML = isOfficer() ? `<span class="role">Sales officer module · ${esc(ownerName(me()))}</span>` : "";
     const fn = views[tab];
@@ -965,6 +967,80 @@
     save(); return res;
   }
 
+  // ----- Scorecard: daily customer visits only, for a week or a month -----
+  let scPeriod = "week";
+  function periodDays() {
+    let from, to, label;
+    if (scPeriod === "week") { from = weekStart(D); to = addDays(from, 6); label = `Week ${fmtD(from)} – ${fmtD(addDays(from, 5))}`; }
+    else { from = D.slice(0, 8) + "01"; const t = toD(from); to = ymd(new Date(t.getFullYear(), t.getMonth() + 1, 0, 12));
+      label = toD(from).toLocaleDateString("en-IN", { month: "long", year: "numeric" }); }
+    const start = S.settings.sayDoStart;
+    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) if (isWork(d)) days.push(d);
+    return { from, to, label, days, counted: days.filter((d) => d <= D && d >= start) }; // only days so far, from the start of tracking
+  }
+  function visitStats(o, P) {
+    const B = S.settings.bands; const act = { Reach: 0, Convert: 0, Retain: 0, Other: 0 }; const cust = new Set(); const why = {};
+    let visits = 0, planned = 0, met = 0, noPlan = 0, days4 = 0, submitted = 0;
+    const perDay = P.days.map((d) => {
+      if (!P.counted.includes(d)) return { d, n: null };
+      const ts = S.touches.filter((t) => t.owner === o && t.date === d && isF2F(t));
+      ts.forEach((t) => { cust.add(t.accountId); act[ACTIVITIES.includes(t.activity) ? t.activity : "Other"]++; });
+      const sd = planOutcome(o, d);
+      if (sd.planned) { planned += sd.planned; met += sd.met; sd.items.filter((i) => !i.met).forEach((i) => { const k = i.reason || "no reason given"; why[k] = (why[k] || 0) + 1; }); }
+      else noPlan++;
+      if (ts.length >= 4) days4++; if (S.daily[d]?.[o]?.closedAt) submitted++;
+      visits += ts.length; return { d, n: ts.length, planned: sd.planned, met: sd.met };
+    });
+    const nDays = P.counted.length; const required = 4 * nDays; const avg = nDays ? visits / nDays : NaN;
+    const sdBase = planned + 4 * noPlan; const sayDo = sdBase ? met / sdBase * 100 : NaN;
+    return { visits, required, avg, nDays, days4, planned, met, noPlan, submitted, sayDo, act, cust: cust.size, why, perDay,
+      stVisits: isNaN(avg) ? "na" : avg >= B.visitsG ? "g" : avg >= B.visitsA ? "a" : "r",
+      stSayDo: isNaN(sayDo) ? "na" : sayDo >= B.sayDoG ? "g" : sayDo >= B.sayDoA ? "a" : "r" };
+  }
+  function score() {
+    const P = periodDays(); const T = team(); const st = Object.fromEntries(T.map((o) => [o.id, visitStats(o.id, P)]));
+    const tot = T.reduce((t, o) => { const x = st[o.id]; for (const k of ["visits", "required", "days4", "planned", "met", "noPlan", "submitted", "cust"]) t[k] += x[k]; t.nDays += x.nDays; return t; },
+      { visits: 0, required: 0, days4: 0, planned: 0, met: 0, noPlan: 0, submitted: 0, cust: 0, nDays: 0 });
+    const cell = (x) => (x.n == null ? `<span class="na" title="${fmtD(x.d)}: not counted yet">·</span>`
+      : `<span class="${x.n >= 4 ? "g" : x.n >= 3 ? "a" : "r"}" title="${fmtD(x.d)}: ${x.n} visit(s)${x.planned ? `, ${x.met} of ${x.planned} planned met` : ", no plan"}">${x.n}</span>`);
+    return `<div class="card no-print"><div class="row"><h2>Scorecard · daily customer visits</h2><span class="spacer"></span>
+        <div class="seg">${[["week", "Week"], ["month", "Month"]].map(([v, l]) => `<button type="button" data-sc-p="${v}" class="${scPeriod === v ? "on" : ""}">${l}</button>`).join("")}</div>
+        <button type="button" class="small secondary" data-sc-shift="-1" aria-label="Previous">◀</button><b>${esc(P.label)}</b><button type="button" class="small secondary" data-sc-shift="1" aria-label="Next">▶</button></div>
+      <p class="small muted">4 customer visits per working day are mandatory. ${P.counted.length} working day(s) counted so far${P.counted.length < P.days.length ? ` of ${P.days.length}` : ""}; tracking from ${fmtD(S.settings.sayDoStart)}.
+      Visits = meetings ticked <b>Yes</b> in Daily visits. Say/Do = planned visits that were done (a working day with no plan counts as 0 of 4).</p></div>
+
+    <div class="card"><div class="table-wrap"><table class="score-table">
+      <thead><tr><th>Sales officer</th><th>Visits vs required</th><th>Days with 4+ visits</th><th>Say/Do</th><th>Reach · Convert · Retain</th><th class="num">Customers met</th><th class="num">Days submitted</th><th>Day by day</th></tr></thead>
+      <tbody>${T.map((o) => { const x = st[o.id];
+        return `<tr><td><b>${esc(o.name)}</b></td>
+          <td>${chip(x.stVisits, x.nDays ? `<b>${x.visits}</b> / ${x.required} · ${x.avg.toFixed(1)} a day` : "not started")}</td>
+          <td class="num">${x.nDays ? `${x.days4} / ${x.nDays}` : "–"}</td>
+          <td>${chip(x.stSayDo, x.nDays ? `${pct(x.sayDo)} · ${x.met} of ${x.planned} planned${x.noPlan ? ` · ${x.noPlan} day(s) no plan` : ""}` : "–")}</td>
+          <td class="num">${x.act.Reach} · ${x.act.Convert} · ${x.act.Retain}${x.act.Other ? `<span class="cell-val">${x.act.Other} not tagged</span>` : ""}</td>
+          <td class="num">${x.cust}</td>
+          <td class="num">${x.nDays ? `${x.submitted} / ${x.nDays}` : "–"}</td>
+          <td><div class="strip num-strip">${x.perDay.map(cell).join("")}</div></td></tr>`; }).join("")}
+      ${T.length > 1 ? `<tr class="total"><td><b>Team</b></td><td><b>${tot.visits}</b> / ${tot.required}</td><td class="num">${tot.days4} / ${tot.nDays}</td>
+        <td>${tot.planned + 4 * tot.noPlan ? pct(tot.met / (tot.planned + 4 * tot.noPlan) * 100) : "–"}</td>
+        <td class="num">${["Reach", "Convert", "Retain"].map((k) => T.reduce((t, o) => t + st[o.id].act[k], 0)).join(" · ")}</td><td class="num">${tot.cust}</td><td class="num">${tot.submitted} / ${tot.nDays}</td><td></td></tr>` : ""}
+      </tbody></table></div>
+      <p class="small muted">Day by day: number of visits each working day – Green 4 or more · Amber 3 · Red below 3 · grey not counted yet. Hover or tap a square for the day's Say/Do.</p></div>
+
+    <div class="card"><h2>Why planned visits were missed</h2>
+      ${T.some((o) => Object.keys(st[o.id].why).length) ? `<div class="table-wrap"><table class="small"><thead><tr><th>Sales officer</th><th>Reasons (count)</th></tr></thead><tbody>
+        ${T.filter((o) => Object.keys(st[o.id].why).length).map((o) => `<tr><td>${esc(o.name)}</td><td>${Object.entries(st[o.id].why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ×${v}`).join(" · ")}</td></tr>`).join("")}
+      </tbody></table></div>` : `<p class="small muted">No missed planned visits in this period.</p>`}</div>`;
+  }
+  bind.score = () => {
+    $$("[data-sc-p]").forEach((b) => b.onclick = () => { scPeriod = b.dataset.scP; render(); });
+    $$("[data-sc-shift]").forEach((b) => b.onclick = () => {
+      const n = Number(b.dataset.scShift);
+      if (scPeriod === "week") D = clampD(addDays(D, 7 * n));
+      else { const t = toD(D); D = clampD(ymd(new Date(t.getFullYear(), t.getMonth() + n, Math.min(t.getDate(), 28), 12))); }
+      render();
+    });
+  };
+
   // ----- Daily visits: customer, status (from Master Plan), activity, task, done? -----
   const ACTIVITIES = ["Reach", "Convert", "Retain"];
   function visits() {
@@ -993,7 +1069,7 @@
       <div class="row visit-sum">
         ${tag(planned >= 4 ? "g" : "r", `Planned ${planned} / 4`)} ${tag(done >= 4 ? "g" : done ? "a" : "r", `Done ${done} / 4`)}
         ${sd.hasPlan ? `<span>Say/Do ${tag(rt.st, sayDoLine(sd))} ${starTxt(rt.stars)}</span>` : ""}
-        ${e.huddleAt ? `<span class="small muted">Plan saved ${e.huddleAt.slice(11, 16)}</span>` : ""}${closed ? `<span class="small muted"> · Day submitted ${e.closedAt.slice(11, 16)}</span>` : ""}
+        ${e.huddleAt ? `<span class="small muted">Plan saved ${e.huddleAt.slice(11, 16)}</span>` : rows.length && !closed ? tag("a", "Morning plan not saved – tap Save morning plan, or today's Say/Do is 0") : ""}${closed ? `<span class="small muted"> · Day submitted ${e.closedAt.slice(11, 16)}</span>` : ""}
       </div>
       <div class="table-wrap"><table class="visit-table"><thead><tr><th>Customer</th><th>Status</th><th>Activity</th><th>Task</th><th>Done</th></tr></thead>
         <tbody>${rows.map(row).join("")}${Array.from({ length: blanks }, () => row(null)).join("")}</tbody></table></div>
@@ -1047,7 +1123,8 @@
       const n = (e.planItems || []).length; toast(n < 4 ? `Plan saved – only ${n} visit(s); 4 are mandatory` : `Plan saved – ${n} visits`); render();
     };
     $("#v-close").onclick = () => {
-      const e = collectVisits(o); if (!e.huddleAt && (e.planItems || []).length) e.huddleAt = localStamp();
+      const e = collectVisits(o);
+      if (!e.huddleAt) (e.planItems || []).forEach((x) => { x.extra = true; }); // no morning plan saved: the visits count, but not as a plan
       e.visitCount = S.touches.filter((t) => t.owner === o && t.date === D && isF2F(t)).length;
       e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp();
       const sd = planOutcome(o, D); e.sayDo = { planned: sd.planned, met: sd.met, ratio: sd.ratio }; save();
@@ -1314,7 +1391,7 @@
         Object.assign(vals, { orderRs: ord ? rs(num(ord.value)) : "", orderDate: ord ? ord.date : "", invoiceRs: rs(p.invoiceCr), collectionRs: rs(p.collectionCr), pendingRs: rs(p.pendingCr) });
         rows.push([ownerName(p.owner), ...PROJECT_COLS.map(([f]) => vals[f]), p.status].map(q).join(","));
       }
-      download(`po-tracker-projects-${todayStr()}.csv`, "\ufeff" + rows.join("\n"), "text/csv");
+      download(`meetings-tracker-projects-${todayStr()}.csv`, "\ufeff" + rows.join("\n"), "text/csv");
     };
     bindOwnerTabs();
     $("#p-filter").onchange = (e) => { pipeFilter = e.target.value; render(); };
@@ -1525,14 +1602,14 @@
     const p = buildSync(oid, setup); const n = SYNC_COLS.reduce((t, c) => t + p.data[c].length, 0) + Object.keys(p.daily).length;
     const who = oid === me() ? "my" : ownerName(oid).split(" ")[0];
     const name = `po-${setup ? "setup" : "update"}-${who.toLowerCase()}-${todayStr()}.json`;
-    const how = await shareFile(name, JSON.stringify(p), setup ? `PO Tracker setup for ${ownerName(oid)}` : `PO Tracker update – ${ownerName(oid)}`);
+    const how = await shareFile(name, JSON.stringify(p), setup ? `Meetings Tracker setup for ${ownerName(oid)}` : `Meetings Tracker update – ${ownerName(oid)}`);
     if (how === "cancelled") return;
     S.syncLog[oid] = { ...(S.syncLog[oid] || {}), sent: p.at, sentN: n }; save();
     toast(how === "shared" ? `Sent ${n} records – choose WhatsApp and the person` : `Saved ${name} – attach it in WhatsApp`); render();
   }
   function applySync(p) {
     if (p && p.poTrackerSync === 1 && !owner(p.owner) && p.ownerInfo && p.fromRole === "head" && isOfficer() && p.owner === me()) S.owners.push({ ...p.ownerInfo, isHead: false });
-    if (!p || p.poTrackerSync !== 1 || !owner(p.owner)) throw new Error("This is not a PO Tracker update file.");
+    if (!p || p.poTrackerSync !== 1 || !owner(p.owner)) throw new Error("This is not a Meetings Tracker update file.");
     const oid = p.owner;
     if (isOfficer()) {
       if (oid !== me()) throw new Error(`This update is for ${ownerName(oid)}, not for this phone.`);
@@ -1630,7 +1707,7 @@
             const r = setupPhone(p); if (r) msgs.push(`This phone is now ${ownerName(p.owner)}'s module: ${r.added} records loaded`); continue; }
           const r = applySync(p);
           msgs.push(`${ownerName(p.owner)}: ${r.added} new, ${r.updated} updated${r.removed ? `, ${r.removed} removed` : ""} (sent ${new Date(p.at).toLocaleString("en-IN")})`);
-        } catch (e) { msgs.push(e instanceof SyntaxError ? "Could not read one file – is it a PO Tracker update?" : e.message); }
+        } catch (e) { msgs.push(e instanceof SyntaxError ? "Could not read one file – is it a Meetings Tracker update?" : e.message); }
       }
       importMsg.sync = msgs.join(" · "); toast(importMsg.sync); render();
     };
@@ -1702,7 +1779,8 @@
       <label>LT Deck use Amber from (%)<input type="number" data-b="deckA" value="${B.deckA}" /></label>
       <label>Say/Do Green from (% of planned visits met)<input type="number" data-b="sayDoG" value="${B.sayDoG}" /></label>
       <label>Say/Do Amber from (%)<input type="number" data-b="sayDoA" value="${B.sayDoA}" /></label></div>
-      <p class="small muted">Say/Do is measured from ${fmtD(s.sayDoStart)}. On the scorecard it is the last 6 working days; a working day with no morning plan counts as 0 of 4.</p></div>
+      <div class="form" style="margin-top:.5rem"><label>Daily visits measured from<input id="st-sdstart" type="date" value="${s.sayDoStart}" /></label></div>
+      <p class="small muted">The visits scorecard counts working days from this date. A working day with no morning plan counts as 0 of 4 for Say/Do.</p></div>
 
     <div class="card no-print"><h2>Backup</h2>
       <p class="small muted">Data is stored only in this browser. Export a backup regularly (and before clearing browser data).</p>
@@ -1722,7 +1800,7 @@
   bind.settings = () => {
     const s = S.settings;
     bindPin();
-    $("#bk-exp").onclick = () => download(`po-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
+    $("#bk-exp").onclick = () => download(`meetings-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
     if (isOfficer()) {
       $("#off-reset").onclick = () => { if (!confirm("Remove the officer setup and erase all data on this phone? Send your latest update first.") || !confirm("Really erase?")) return;
         S = defaults(); stampChanges(true); save(); location.hash = "#master"; render(); };
@@ -1763,14 +1841,15 @@
     $("#st-joint").onchange = (e) => { s.jointPerWeek = num(e.target.value); save(); };
     $("#st-stuck").onchange = (e) => { s.stuckDays = num(e.target.value) || 14; save(); };
     $("#st-gap").onchange = (e) => { s.touchGapDays = num(e.target.value) || 30; save(); };
+    $("#st-sdstart").onchange = (e) => { if (e.target.value) { s.sayDoStart = e.target.value; save(); } };
     $$("[data-wd]").forEach((c) => c.onchange = () => { s.workDays = $$("[data-wd]").filter((x) => x.checked).map((x) => +x.dataset.wd); save(); });
     $("#st-hol").onchange = (e) => { s.holidays = e.target.value.split(/[\s,]+/).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)); save(); };
     $$("[data-b]").forEach((i) => i.onchange = () => { s.bands[i.dataset.b] = num(i.value); save(); });
-    $("#bk-exp").onclick = () => download(`po-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
+    $("#bk-exp").onclick = () => download(`meetings-tracker-backup-${todayStr()}.json`, JSON.stringify(S, null, 1), "application/json");
     $("#bk-imp").onchange = async (e) => { const f = e.target.files[0]; if (!f) return;
       try { const d = migrate(JSON.parse(await f.text())); if (d.version !== 3 || !Array.isArray(d.owners)) throw 0;
         if (!confirm("Replace all data on this device with the backup?")) return; localStorage.setItem(KEY, JSON.stringify(d)); S = load(); toast("Backup restored"); render();
-      } catch { toast("Not a PO Tracker backup"); } };
+      } catch { toast("Not a Meetings Tracker backup"); } };
     $("#csv-mp").onclick = () => {
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const rows = [["Owner", ...IMPORT_COLS.map(([, l]) => l), "Last met", "Meetings", "With LT Deck"].join(",")];
@@ -1778,14 +1857,14 @@
         rows.push([ownerName(a.owner), ...IMPORT_COLS.map(([f]) => f === "leadCr" || f === "actualCr" ? (num(a[f]) || "") : f === "debut" ? (a.debut ? "Yes" : "") : a[f]), lastTouch(a.id), ts.length, ts.filter((t) => (t.deck || []).length).length].map(q).join(",")); }
       rows.push("", ["Date", "Owner", "Account", "Meeting", "LT Deck shown", "Stage before", "Stage after", "New project", "Outcome"].join(","));
       for (const t of [...S.touches].sort((a, b) => a.date.localeCompare(b.date))) rows.push([t.date, ownerName(t.owner), accName(t.accountId), t.type, deckTxt(t.deck), t.stageFrom, t.stageTo, t.newProject ? "yes" : "", t.outcome].map(q).join(","));
-      download(`po-tracker-master-plan-${todayStr()}.csv`, rows.join("\n"), "text/csv");
+      download(`meetings-tracker-master-plan-${todayStr()}.csv`, rows.join("\n"), "text/csv");
     };
     $("#csv-exp").onclick = () => {
       const cols = ["date", "owner", "visitCount", "newQualified", "specApprovals", "pos", "offersSent", "offersFTR", "collReceived", "collPromised", "closedAt", "visitNames", "plan", "help", "tomorrow"];
       const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const rows = [cols.join(",")];
       for (const d of Object.keys(S.daily).sort()) for (const o of Object.keys(S.daily[d])) { const e = S.daily[d][o]; rows.push(cols.map((c) => q(c === "date" ? d : c === "owner" ? ownerName(o) : e[c])).join(",")); }
-      download(`po-tracker-daily-${todayStr()}.csv`, rows.join("\n"), "text/csv");
+      download(`meetings-tracker-daily-${todayStr()}.csv`, rows.join("\n"), "text/csv");
     };
     $("#bk-reset").onclick = () => { if (confirm("Erase ALL tracker data on this device? Export a backup first.") && confirm("Really erase?")) { S = defaults(); save(); render(); } };
   };
@@ -1794,7 +1873,7 @@
   // ---------- boot ----------
   if (S.settings.pinHash && !sessionStorage.getItem("po-unlocked")) {
     const lock = document.createElement("div"); lock.className = "modal lock";
-    lock.innerHTML = `<div class="modal-box"><h2>PO Tracker</h2><p class="small muted">Enter your PIN</p>
+    lock.innerHTML = `<div class="modal-box"><h2>Meetings Tracker</h2><p class="small muted">Enter your PIN</p>
       <div class="row"><input id="lock-pin" type="password" inputmode="numeric" maxlength="8" autofocus /><button id="lock-go" type="button">Open</button></div>
       <p id="lock-msg" class="small"></p></div>`;
     document.body.appendChild(lock);
@@ -1822,7 +1901,7 @@
     else if (ios) steps = "<li>Open this page in <b>Safari</b> (or Chrome on iPhone).</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>";
     else if (android) steps = "<li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</li><li>If neither appears, reload the page once and try again.</li>";
     else steps = "<li>Use <b>Chrome</b> or <b>Edge</b>.</li><li>Click the install icon at the right end of the address bar, or open the <b>⋮ / …</b> menu → <b>Cast, save and share → Install page as app</b> (Chrome) or <b>Apps → Install this site as an app</b> (Edge).</li><li>If it isn't offered, reload the page once and try again.</li>";
-    $("#install-help").innerHTML = `<div class="row"><b>Install PO Tracker</b><span class="spacer"></span><button type="button" class="small secondary" id="ih-close">Close</button></div><ol>${steps}</ol>`;
+    $("#install-help").innerHTML = `<div class="row"><b>Install Meetings Tracker</b><span class="spacer"></span><button type="button" class="small secondary" id="ih-close">Close</button></div><ol>${steps}</ol>`;
     $("#install-help").hidden = false; $("#ih-close").onclick = () => ($("#install-help").hidden = true);
   };
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");

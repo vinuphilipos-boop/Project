@@ -2,8 +2,8 @@
 > street lighting technical submissions for client approval. It is installable and is published at
 > https://vinuphilipos-boop.github.io/Project/tech-submission/
 >
-> And the [PO Tracker](po-tracker/README.md), a daily scorecard for the sales team's Performance
-> Obligations, published at https://vinuphilipos-boop.github.io/Project/po-tracker/
+> And the [Meetings Tracker](po-tracker/README.md) (formerly PO Tracker): the sales team's Master Plan and daily
+> customer visits, published at https://vinuphilipos-boop.github.io/Project/po-tracker/
 
 # Eisenhower Box
 
