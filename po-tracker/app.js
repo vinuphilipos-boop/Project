@@ -94,7 +94,10 @@
         return d;
       }
     } catch (e) { /* fall through */ }
-    return defaults();
+    const fresh = defaults(); // a brand-new Head phone gets the test reportee straight away too
+    fresh.owners.push({ id: "sneha", name: "Sneha (test)", isHead: false, test: true, annual: 6, q: half(6), opening: [0, 0, 0, 0], aovLakh: 25 });
+    fresh.settings.testMemberAdded = true;
+    return fresh;
   }
   // Sync support: records of these collections (and daily entries) are stamped with _t when they change,
   // and deletions are remembered in S.deleted, so two phones can merge "newest wins" record by record.
