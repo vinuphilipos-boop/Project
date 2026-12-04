@@ -989,6 +989,12 @@
       <h2>Master Plan · ${showOwner ? "Team" : esc(ownerName(selOwner))}</h2>
       <p class="small muted">Pick high-potential customers from the SOM (Serviceable Obtainable Market) and move them from Sprouting to Ripening through regular visits and the LT Deck. LT qualified projects come from accounts in the later stages.</p>
       ${territoryLine(selOwner)}
+      ${(() => { // the district view needs a District on the accounts – say so instead of silently showing plain cards
+        const a = r.accs; if (!a.length || a.some((x) => x.district)) return "";
+        const mla = a.filter((x) => x.type === "Govt / PSU").length >= a.length / 2;
+        return mla ? `<div class="banner"><b>Stage-by-district view is off:</b> none of ${showOwner ? "these" : esc(ownerName(selOwner)) + "'s"} accounts has a District / LAC yet.
+          Import the customer file with LAC and District columns (Master Plan → <b>All</b> → Import <i>PO_Tracker_All_Customers.csv</i>) – existing accounts are updated, not duplicated.</div>`
+          : `<p class="small muted">Tip: accounts with a District (and LAC) can be viewed stage by district.</p>`; })()}
       <div class="funnel big">${STAGES.map((st) => `<div><span class="stage st${STAGES.indexOf(st)}">${st}</span><b>${r.byStage[st].length}</b><small>${STAGE_DEF[st]}</small></div>`).join("")}</div>
       <div class="tiles" style="margin-top:.8rem">
         <div class="tile"><div class="label">Accounts</div><div class="value">${r.accs.length}</div><div class="sub">${r.high.length} high potential</div></div>
