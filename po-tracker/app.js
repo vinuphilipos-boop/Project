@@ -1324,33 +1324,6 @@
       .sort((a, b) => PSTAGES.indexOf(b.stage) - PSTAGES.indexOf(a.stage) || num(b.value) - num(a.value));
     const showOwner = selOwner === "all";
     return `${ownerTabs(true)}
-    <div class="card no-print"><h2>Import projects from a sheet</h2>
-      <p class="small muted">Choose one or more CSV files, or paste rows copied from Excel / Google Sheets / SPELT (first row = headings).
-      Columns read: Owner, ${PROJECT_COLS.map(([, l]) => l).join(", ")}. For a whole-team file, choose <b>Owner column in the file</b>. SPELT's Spec In / Mockup → LT specified, Tendering → Offer submitted, Negotiation → Negotiation, Won → won.
-      A project already listed for that person with the same name is updated, not duplicated.</p>
-      <div class="form"><label>Import into<select id="pi-owner">${importOwnerOpts(selOwner === "all" ? "*" : selOwner)}</select></label>
-        <label>CSV file(s)<input id="pi-file" type="file" multiple accept=".csv,text/csv,text/plain" /></label>
-        <label class="check"><input id="pi-orders" type="checkbox" checked /> Book orders from the Order Amount column</label>
-        <label>Order date when the file has none<input id="pi-odate" type="date" value="${D}" min="${PERIOD.start}" max="${PERIOD.end}" /></label></div>
-      <p class="small muted">A row with an Order Amount (Rs) books that order to its sales officer and marks the project won; re-importing updates the same order instead of adding another.
-      If an order is already counted in Settings → "Q3 booked before tracker", reduce that figure so it isn't counted twice.</p>
-      <textarea id="pi-text" placeholder="…or paste rows here"></textarea>
-      <div class="row"><button id="pi-go" type="button">Import</button><button id="pi-tpl" type="button" class="secondary">Download blank template</button>
-        <button id="pi-exp" type="button" class="secondary">Export projects (CSV)</button></div>
-      ${importMsg.pipeline ? `<p class="small">${esc(importMsg.pipeline)}</p>` : ""}</div>
-    <div class="card no-print"><h2>Add project</h2>
-      <div class="form">
-        <label>Owner<select id="p-owner">${ownerOpts(selOwner === "all" ? S.settings.deviceOwner : selOwner)}</select></label>
-        <label>Project<input id="p-name" /></label>
-        <label>Through Master Plan account<select id="p-acc"><option value="">—</option>${accountOpts(selOwner === "all" ? S.settings.deviceOwner : selOwner)}</select></label>
-        <label>Customer / developer<input id="p-cust" /></label>
-        <label>Source<select id="p-seg">${["SOM", "Consultant", "Contractor", "Tender", "Developer", "Govt / PSU", "Other"].map((x) => `<option>${x}</option>`).join("")}</select></label>
-        <label>Value (Rs Cr)<input id="p-val" type="number" step="0.01" min="0" /></label>
-        <label>Stage<select id="p-stage">${PSTAGES.map((s) => `<option>${s}</option>`).join("")}</select></label>
-        <label>Expected order date<input id="p-close" type="date" /></label>
-        <label class="check"><input id="p-qual" type="checkbox" checked /> Qualified</label>
-        <button id="p-add" type="button">Add</button>
-      </div></div>
     <div class="card">
       <div class="row"><h2>Projects · Convert</h2><span class="spacer"></span>
         <select id="p-filter">${[["open", "Open"], ["won", "Won"], ["lost", "Lost"], ["all", "All"]].map(([v, l]) => `<option value="${v}" ${pipeFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
@@ -1368,7 +1341,34 @@
           <td class="row">${p.status === "open" ? `<button class="small" data-pwon="${p.id}">Won</button><button class="small danger" data-plost="${p.id}">Lost</button>` : `<button class="small secondary" data-preopen="${p.id}">Reopen</button>`}<button class="small danger" data-pdel="${p.id}">×</button></td></tr>`; }).join("") || `<tr><td colspan="9" class="muted">No projects.</td></tr>`}
       </tbody></table></div>
       <p class="small muted">Project navigation: ${PSTAGES.join(" → ")} → Won / Lost. A project is flagged when it sits in one stage ${S.settings.stuckDays}+ days. Marking a project Won books it as an order on the scorecard date. Customer stages (Sprouting → Ripening) live in the Master Plan tab.</p>
-    </div>`;
+    </div>
+    <div class="card no-print"><h2>Add project</h2>
+      <div class="form">
+        <label>Owner<select id="p-owner">${ownerOpts(selOwner === "all" ? S.settings.deviceOwner : selOwner)}</select></label>
+        <label>Project<input id="p-name" /></label>
+        <label>Through Master Plan account<select id="p-acc"><option value="">—</option>${accountOpts(selOwner === "all" ? S.settings.deviceOwner : selOwner)}</select></label>
+        <label>Customer / developer<input id="p-cust" /></label>
+        <label>Source<select id="p-seg">${["SOM", "Consultant", "Contractor", "Tender", "Developer", "Govt / PSU", "Other"].map((x) => `<option>${x}</option>`).join("")}</select></label>
+        <label>Value (Rs Cr)<input id="p-val" type="number" step="0.01" min="0" /></label>
+        <label>Stage<select id="p-stage">${PSTAGES.map((s) => `<option>${s}</option>`).join("")}</select></label>
+        <label>Expected order date<input id="p-close" type="date" /></label>
+        <label class="check"><input id="p-qual" type="checkbox" checked /> Qualified</label>
+        <button id="p-add" type="button">Add</button>
+      </div></div>
+    <div class="card no-print"><h2>Import projects from a sheet</h2>
+      <p class="small muted">Choose one or more CSV files, or paste rows copied from Excel / Google Sheets / SPELT (first row = headings).
+      Columns read: Owner, ${PROJECT_COLS.map(([, l]) => l).join(", ")}. For a whole-team file, choose <b>Owner column in the file</b>. SPELT's Spec In / Mockup → LT specified, Tendering → Offer submitted, Negotiation → Negotiation, Won → won.
+      A project already listed for that person with the same name is updated, not duplicated.</p>
+      <div class="form"><label>Import into<select id="pi-owner">${importOwnerOpts(selOwner === "all" ? "*" : selOwner)}</select></label>
+        <label>CSV file(s)<input id="pi-file" type="file" multiple accept=".csv,text/csv,text/plain" /></label>
+        <label class="check"><input id="pi-orders" type="checkbox" checked /> Book orders from the Order Amount column</label>
+        <label>Order date when the file has none<input id="pi-odate" type="date" value="${D}" min="${PERIOD.start}" max="${PERIOD.end}" /></label></div>
+      <p class="small muted">A row with an Order Amount (Rs) books that order to its sales officer and marks the project won; re-importing updates the same order instead of adding another.
+      If an order is already counted in Settings → "Q3 booked before tracker", reduce that figure so it isn't counted twice.</p>
+      <textarea id="pi-text" placeholder="…or paste rows here"></textarea>
+      <div class="row"><button id="pi-go" type="button">Import</button><button id="pi-tpl" type="button" class="secondary">Download blank template</button>
+        <button id="pi-exp" type="button" class="secondary">Export projects (CSV)</button></div>
+      ${importMsg.pipeline ? `<p class="small">${esc(importMsg.pipeline)}</p>` : ""}</div>`;
   }
   bind.pipeline = () => {
     $("#pi-go").onclick = async () => {
