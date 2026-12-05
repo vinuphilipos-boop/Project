@@ -90,11 +90,15 @@ The app's web address stays `/po-tracker/` so existing installs and data keep wo
 ## Daily visits (Customer Visit module)
 
 The app opens on **Master Plan** (accounts by stage first; *Add Master Plan account* and *Import accounts* below it).
-The second page, **Daily visits**, is the daily report – one row per customer visit:
+The second page, **Daily visits**, is the daily report, in three sections:
 
-| Customer | Status | Activity | Task | Done |
+| Section | Customer | Second column | Task | Done |
 |---|---|---|---|---|
-| Master Plan account, or "+ Not in Master Plan…" (added as Sprouting) | the account's Master Plan stage, automatically | Reach / Convert / Retain | what is to be done | tick **Yes** when visited |
+| **Reach – Master Plan** | Master Plan account | **Status** – the account's Master Plan stage | task to be performed | Yes |
+| **Convert – Projects** | Master Plan account | **Project** – that customer's projects with stage (or + New project) | task | Yes |
+| **Retain – Orders** | Master Plan account | **Order** – that customer's orders (and won projects), with pending collection | task | Yes |
+
+Each section always has an empty row for the next visit; "+ Not in Master Plan…" adds a new customer as Sprouting.
 
 - 4 visits a day are mandatory: the page shows *Planned n / 4* and *Done n / 4* in red until met.
 - **Save morning plan** fixes the day's plan (the Say). Visits added later count as visits but not towards Say/Do; if the

@@ -196,10 +196,11 @@
     const sameName = (t, x) => !x.accountId && x.name && accName(t.accountId).toLowerCase() === x.name.toLowerCase();
     const items = plan.map((x, i) => {
       const a = x.accountId ? S.accounts.find((y) => y.id === x.accountId) : null;
-      const done = met.some((t) => (x.accountId && t.accountId === x.accountId) || sameName(t, x));
+      // a visit ticked in Daily visits matches its own row; meetings logged elsewhere match by customer
+      const done = met.some((t) => t.planRef ? t.planRef === x.pid : (x.accountId && t.accountId === x.accountId) || sameName(t, x));
       return { i, name: a ? a.name : x.name, purpose: x.purpose, met: done, reason: done ? "" : x.missReason || "", note: x.missNote || "" };
     });
-    const unplanned = met.filter((t) => !plan.some((x) => (x.accountId && t.accountId === x.accountId) || sameName(t, x)));
+    const unplanned = met.filter((t) => !plan.some((x) => t.planRef ? t.planRef === x.pid : (x.accountId && t.accountId === x.accountId) || sameName(t, x)));
     const planned = items.length; const nMet = items.filter((x) => x.met).length;
     return { items, planned, met: nMet, ratio: planned ? nMet / planned * 100 : NaN, unplanned, open: items.filter((x) => !x.met && !x.reason).length, hasPlan: planned > 0 };
   }
@@ -1052,6 +1053,19 @@
     return S.projects.filter((x) => x.owner === a.owner && (x.accountId === a.id || (!x.accountId && (x.customer || "").toLowerCase() === nm)))
       .sort((x, y) => (x.status === "open" ? 0 : 1) - (y.status === "open" ? 0 : 1) || PSTAGES.indexOf(y.stage) - PSTAGES.indexOf(x.stage) || num(y.value) - num(x.value));
   }
+  function accountOrders(a) {
+    if (!a) return [];
+    const nm = a.name.toLowerCase(); const ps = accountProjects(a); const pids = new Set(ps.map((x) => x.id));
+    const os = S.orders.filter((x) => x.owner === a.owner && (pids.has(x.projectId) || (x.customer || "").toLowerCase() === nm))
+      .sort((x, y) => (y.date || "").localeCompare(x.date || ""))
+      .map((x) => { const pr = S.projects.find((y) => y.id === x.projectId);
+        return { ref: "o:" + x.id, label: `${x.project || (pr && pr.name) || "Order"} · ${cr(num(x.value))} · ${fmtD(x.date)}`, pending: pr && pr.pendingCr }; });
+    const wonNoOrder = ps.filter((x) => x.status === "won" && !S.orders.some((y) => y.projectId === x.id))
+      .map((x) => ({ ref: "p:" + x.id, label: `${x.name} · Won${num(x.value) ? " · " + cr(num(x.value)) : ""}`, pending: x.pendingCr }));
+    return [...os, ...wonNoOrder];
+  }
+  const SECTION = { Reach: ["Reach – Master Plan", "Status"], Convert: ["Convert – Projects", "Project"], Retain: ["Retain – Orders", "Order"] };
+  const actOf = (x) => (ACTIVITIES.includes(x.activity) ? x.activity : "Reach");
   const stageTagP = (x) => `<b>${esc(projStatus(x))}</b>${x.closeDate ? ` · exp. ${fmtD(x.closeDate)}` : ""}`;
   const projStatus = (x) => (x.status === "open" ? x.stage : x.status === "won" ? "Won" : "Lost");
   function visits() {
@@ -1059,38 +1073,46 @@
     const o = selOwner; const e = S.daily[D]?.[o] || {}; const rows = e.planItems || [];
     const planned = rows.filter((x) => !x.extra).length; const done = rows.filter((x) => x.done).length;
     const sd = planOutcome(o, D); const rt = sayDoRating(sd); const closed = !!e.closedAt;
-    const blanks = Math.max(1, 4 - rows.length);
-    const row = (x) => {
+    const row = (x, act) => {
       x = x || {}; const a = x.accountId ? S.accounts.find((y) => y.id === x.accountId) : null;
-      return `<tr data-pid="${x.pid || ""}">
+      let mid;
+      if (act === "Reach") mid = a ? `${stageChip(a.stage)}${a.district ? `<span class="cell-val">${esc(a.district)}</span>` : ""}` : `<span class="muted small">from Master Plan</span>`;
+      else if (!a) mid = `<span class="muted small">choose the customer first</span>`;
+      else if (act === "Convert") { const ps = accountProjects(a); const cur = ps.find((y) => y.id === x.projectId);
+        mid = `<select data-v="proj" aria-label="Project"><option value="">${ps.length ? `— choose project (${ps.length}) —` : "— no projects yet —"}</option>
+          ${ps.map((y) => `<option value="${y.id}" ${y.id === x.projectId ? "selected" : ""}>${esc(y.name)} · ${projStatus(y)}${num(y.value) ? ` · ${cr(num(y.value))}` : ""}</option>`).join("")}
+          <option value="__newp">+ New project for this customer…</option></select>
+          <input data-v="pname" class="proj-pick" placeholder="New project name" hidden />
+          ${cur ? `<span class="cell-val">Stage: ${stageTagP(cur)}</span>` : ""}`; }
+      else { const os = accountOrders(a); const cur = os.find((y) => y.ref === x.orderRef);
+        mid = `<select data-v="ord" aria-label="Order"><option value="">${os.length ? `— choose order (${os.length}) —` : "— no orders yet —"}</option>
+          ${os.map((y) => `<option value="${y.ref}" ${y.ref === x.orderRef ? "selected" : ""}>${esc(y.label)}</option>`).join("")}</select>
+          ${cur && cur.pending ? `<span class="cell-val">Pending collection: <b>${cr(cur.pending)}</b></span>` : ""}`; }
+      return `<tr data-pid="${x.pid || ""}" data-act="${act}">
         <td data-label="Customer"><select data-v="acc"><option value="">— choose customer —</option>${accountOpts(o, x.accountId)}<option value="__new">+ Not in Master Plan…</option></select>
           <input data-v="name" placeholder="New customer name" hidden /></td>
-        <td data-label="Status">${a ? `${stageChip(a.stage)}${a.district ? `<span class="cell-val">${esc(a.district)}</span>` : ""}` : `<span class="muted small">from Master Plan</span>`}</td>
-        <td data-label="Activity"><select data-v="act"><option value="">—</option>${ACTIVITIES.map((t) => `<option ${x.activity === t ? "selected" : ""}>${t}</option>`).join("")}</select>
-          ${x.activity === "Convert" && a ? (() => { const ps = accountProjects(a); const cur = ps.find((y) => y.id === x.projectId);
-            return `<select data-v="proj" class="proj-pick" aria-label="Project"><option value="">${ps.length ? `— choose project (${ps.length}) —` : "— no projects yet —"}</option>
-              ${ps.map((y) => `<option value="${y.id}" ${y.id === x.projectId ? "selected" : ""}>${esc(y.name)} · ${projStatus(y)}${num(y.value) ? ` · ${cr(num(y.value))}` : ""}</option>`).join("")}
-              <option value="__newp">+ New project for this customer…</option></select>
-              <input data-v="pname" class="proj-pick" placeholder="New project name" hidden />
-              ${cur ? `<span class="cell-val">Project stage: ${stageTagP(cur)}</span>` : ""}`; })() : ""}</td>
-        <td data-label="Task"><input data-v="task" value="${esc(x.purpose || "")}" placeholder="Task for this visit" /></td>
+        <td data-label="${SECTION[act][1]}">${mid}</td>
+        <td data-label="Task"><input data-v="task" value="${esc(x.purpose || "")}" placeholder="Enter the task to be performed" /></td>
         <td data-label="Done" class="done-cell"><label class="yes"><input type="checkbox" data-v="done" ${x.done ? "checked" : ""} ${x.accountId ? "" : "disabled"} /> Yes</label>
           ${x.extra ? `<span class="cell-val">added after the plan</span>` : ""}
           ${closed && x.accountId && !x.done && !x.extra ? `<select data-v="why"><option value="">reason not done…</option>${MISS_REASONS.map((m) => `<option ${x.missReason === m ? "selected" : ""}>${m}</option>`).join("")}</select>` : ""}</td></tr>`;
     };
+    const section = (act) => { const its = rows.filter((x) => actOf(x) === act);
+      return `<div class="visit-sec sec-${act.toLowerCase()}"><h3>${SECTION[act][0]} <span class="small muted">${its.length} planned</span></h3>
+        <div class="table-wrap"><table class="visit-table"><thead><tr><th>Customer</th><th>${SECTION[act][1]}</th><th>Task</th><th>Done</th></tr></thead>
+        <tbody>${its.map((x) => row(x, act)).join("")}${row(null, act)}</tbody></table></div></div>`; };
     return `${isOfficer() ? "" : ownerTabs()}
     ${!isWork(D) ? `<div class="banner">${fmtDay(D)} is not a working day.</div>` : ""}
     <div class="card">
       <div class="row"><h2>Daily customer visits · ${esc(ownerName(o))} · ${fmtDay(D)}</h2></div>
-      <p class="small muted">4 customer visits a day are mandatory. Plan them in the morning (Reach, Convert or Retain), tick <b>Yes</b> as each visit is done, and submit the day in the evening.</p>
+      <p class="small muted">4 customer visits a day are mandatory. Plan them in the morning under Reach, Convert or Retain, tick <b>Yes</b> as each visit is done, and submit the day in the evening.</p>
       <div class="row visit-sum">
         ${tag(planned >= 4 ? "g" : "r", `Planned ${planned} / 4`)} ${tag(done >= 4 ? "g" : done ? "a" : "r", `Done ${done} / 4`)}
         ${sd.hasPlan ? `<span>Say/Do ${tag(rt.st, sayDoLine(sd))} ${starTxt(rt.stars)}</span>` : ""}
         ${e.huddleAt ? `<span class="small muted">Plan saved ${e.huddleAt.slice(11, 16)}</span>` : rows.length && !closed ? tag("a", "Morning plan not saved – tap Save morning plan, or today's Say/Do is 0") : ""}${closed ? `<span class="small muted"> · Day submitted ${e.closedAt.slice(11, 16)}</span>` : ""}
       </div>
-      <div class="table-wrap"><table class="visit-table"><thead><tr><th>Customer</th><th>Status</th><th>Activity</th><th>Task</th><th>Done</th></tr></thead>
-        <tbody>${rows.map(row).join("")}${Array.from({ length: blanks }, () => row(null)).join("")}</tbody></table></div>
-      <p class="small muted">Status comes from the customer's Master Plan stage. A customer not in the Master Plan is added to it as Sprouting.</p>
+      ${ACTIVITIES.map(section).join("")}
+      <p class="small muted">Status comes from the customer's Master Plan stage; projects and orders are that customer's. A customer not in the Master Plan is added to it as Sprouting. Each section always has an empty row for the next visit.</p>
       <div class="row">
         ${e.huddleAt ? "" : `<button id="v-plan" type="button">Save morning plan</button>`}
         <button id="v-close" type="button" class="${e.huddleAt ? "" : "secondary"}">${closed ? "Update day" : "Submit day"}</button>
@@ -1113,8 +1135,10 @@
         accId = a.id;
       }
       if (!accId) return;
-      const it = { ...prev, pid: prev.pid || uid(), accountId: accId, name: "", activity: v("act").value, purpose: v("task").value.trim(), done: !!(v("done") && v("done").checked) };
+      const it = { ...prev, pid: prev.pid || uid(), accountId: accId, name: "", activity: tr.dataset.act, purpose: v("task").value.trim(), done: !!(v("done") && v("done").checked) };
       if (it.activity !== "Convert" || accId !== prev.accountId) delete it.projectId;
+      if (it.activity !== "Retain" || accId !== prev.accountId) delete it.orderRef;
+      if (it.activity === "Retain" && v("ord")) { if (v("ord").value) it.orderRef = v("ord").value; else delete it.orderRef; }
       if (it.activity === "Convert" && v("proj")) {
         let pid = v("proj").value;
         if (pid === "__newp") {
@@ -1135,7 +1159,7 @@
       keep.add(it.pid); const a = S.accounts.find((x) => x.id === it.accountId);
       let t = S.touches.find((x) => x.planRef === it.pid);
       if (!t) S.touches.push(t = { id: uid(), owner: o, date: D, type: "F2F visit", planRef: it.pid, stageFrom: a.stage, stageTo: a.stage });
-      t.accountId = it.accountId; t.activity = it.activity; t.outcome = it.purpose; t.projectId = it.projectId || "";
+      t.accountId = it.accountId; t.activity = it.activity; t.outcome = it.purpose; t.projectId = it.projectId || ""; t.orderRef = it.orderRef || "";
     }
     S.touches = S.touches.filter((t) => !(t.owner === o && t.date === D && t.planRef && !keep.has(t.planRef)));
     return e;
@@ -1158,7 +1182,8 @@
       e.closedAt = e.closedAt || localStamp(); e.updatedAt = localStamp();
       const sd = planOutcome(o, D); e.sayDo = { planned: sd.planned, met: sd.met, ratio: sd.ratio }; save();
       const noProj = (e.planItems || []).filter((x) => x.activity === "Convert" && !x.projectId).length;
-      toast(`${noProj ? `${noProj} Convert visit(s) without a project · ` : ""}Day submitted: ${e.visitCount} visit(s)${e.visitCount < 4 ? " – below the mandatory 4" : ""} · Say/Do ${sayDoLine(sd)}${sd.open ? ` · ${sd.open} not done – pick a reason` : ""}`); render();
+      const noOrd = (e.planItems || []).filter((x) => x.activity === "Retain" && !x.orderRef).length;
+      toast(`${noProj ? `${noProj} Convert visit(s) without a project · ` : ""}${noOrd ? `${noOrd} Retain visit(s) without an order · ` : ""}Day submitted: ${e.visitCount} visit(s)${e.visitCount < 4 ? " – below the mandatory 4" : ""} · Say/Do ${sayDoLine(sd)}${sd.open ? ` · ${sd.open} not done – pick a reason` : ""}`); render();
     };
     if ($("#v-send")) $("#v-send").onclick = async () => { collectVisits(o); save(); await sendUpdate(me()); };
   };

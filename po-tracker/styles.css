@@ -189,3 +189,10 @@ label.yes input { width: 1.4rem; height: 1.4rem; }
 .score-table tr.total td { border-top: 2px solid var(--line); background: #f8f9fa; }
 .proj-pick { margin-top: .35rem; width: 100%; }
 @media (max-width: 640px) { .visit-table td[data-label="Activity"] { flex-wrap: wrap; } .visit-table td[data-label="Activity"] .cell-val { flex-basis: 100%; text-align: right; } }
+
+/* Daily visits: Reach / Convert / Retain sections */
+.visit-sec { border-left: 4px solid var(--accent); padding-left: .7rem; margin: 1rem 0; }
+.visit-sec h3 { margin: .2rem 0 .4rem; }
+.visit-sec.sec-reach { border-color: #1c5cab; } .visit-sec.sec-convert { border-color: #2a78d6; } .visit-sec.sec-retain { border-color: #0a650a; }
+.visit-table td select { width: 100%; }
+@media (max-width: 640px) { .visit-table td[data-label="Project"], .visit-table td[data-label="Order"] { flex-wrap: wrap; } .visit-table td[data-label="Project"] > select, .visit-table td[data-label="Order"] > select { flex: 1 1 60%; } .visit-table td[data-label="Project"] .cell-val, .visit-table td[data-label="Order"] .cell-val { flex-basis: 100%; text-align: right; } }
