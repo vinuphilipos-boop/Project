@@ -70,9 +70,16 @@ Master Plan accounts can carry **LAC** (constituency), **District**, **Territory
 
 ## What is in the app now
 
-**Master Plan · Daily visits · Scorecard · Projects · Sync · Settings** (sales officers: Master Plan, Daily visits,
-Scorecard, Sync, Settings). Huddle & Close, the old multi-indicator scorecard, Orders, Collections, Offers, Saturday
+**Master Plan · Daily visits · Scorecard · Projects · Orders · Sync · Settings** (sales officers: Master Plan, Daily visits,
+Scorecard, Orders, Sync, Settings). Huddle & Close, the old multi-indicator scorecard, Collections, Offers, Saturday
 review and Work ethic are parked – their code and data are kept, but they are not shown – to be rebuilt later.
+
+## Orders
+
+**Book an order:** customer from the Master Plan (or a new one, added to the Master Plan), optionally one of that customer's
+projects (which is then marked Won), order date, value (Rs Cr) and PO / reference number. Orders appear under
+**Retain – Orders** in Daily visits for that customer, travel to the Head with Sync, and the Head's Orders tab also shows
+orders and bookings per sales officer against the quarter target.
 
 ## Scorecard (daily customer visits, week or month)
 

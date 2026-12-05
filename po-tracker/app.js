@@ -388,7 +388,7 @@
   const views = { master, visits, score, dashboard, daily, pipeline, orders, dues, subs, review, ethics, sync, settings };
 
   // Parked for now (to be rebuilt later): the full scorecard, Huddle & Close, Orders, Collections, Offers, Saturday review, Work ethic
-  const PARKED = ["dashboard", "daily", "orders", "dues", "subs", "review", "ethics"];
+  const PARKED = ["dashboard", "daily", "dues", "subs", "review", "ethics"];
   const OFFICER_HIDDEN = [...PARKED, "pipeline"];
   function render() {
     stCache = {};
@@ -1056,10 +1056,10 @@
   function accountOrders(a) {
     if (!a) return [];
     const nm = a.name.toLowerCase(); const ps = accountProjects(a); const pids = new Set(ps.map((x) => x.id));
-    const os = S.orders.filter((x) => x.owner === a.owner && (pids.has(x.projectId) || (x.customer || "").toLowerCase() === nm))
+    const os = S.orders.filter((x) => x.owner === a.owner && (x.accountId === a.id || pids.has(x.projectId) || (x.customer || "").toLowerCase() === nm))
       .sort((x, y) => (y.date || "").localeCompare(x.date || ""))
       .map((x) => { const pr = S.projects.find((y) => y.id === x.projectId);
-        return { ref: "o:" + x.id, label: `${x.project || (pr && pr.name) || "Order"} · ${cr(num(x.value))} · ${fmtD(x.date)}`, pending: pr && pr.pendingCr }; });
+        return { ref: "o:" + x.id, label: `${x.project || (pr && pr.name) || (x.ref ? "PO " + x.ref : "Order")} · ${cr(num(x.value))} · ${fmtD(x.date)}`, pending: pr && pr.pendingCr }; });
     const wonNoOrder = ps.filter((x) => x.status === "won" && !S.orders.some((y) => y.projectId === x.id))
       .map((x) => ({ ref: "p:" + x.id, label: `${x.name} · Won${num(x.value) ? " · " + cr(num(x.value)) : ""}`, pending: x.pendingCr }));
     return [...os, ...wonNoOrder];
@@ -1087,7 +1087,7 @@
       else { const os = accountOrders(a); const cur = os.find((y) => y.ref === x.orderRef);
         mid = `<select data-v="ord" aria-label="Order"><option value="">${os.length ? `— choose order (${os.length}) —` : "— no orders yet —"}</option>
           ${os.map((y) => `<option value="${y.ref}" ${y.ref === x.orderRef ? "selected" : ""}>${esc(y.label)}</option>`).join("")}</select>
-          ${cur && cur.pending ? `<span class="cell-val">Pending collection: <b>${cr(cur.pending)}</b></span>` : ""}`; }
+          ${cur && cur.pending ? `<span class="cell-val">Pending collection: <b>${cr(cur.pending)}</b></span>` : os.length ? "" : `<span class="cell-val">Book orders in the <a href="#orders">Orders</a> tab</span>`}`; }
       return `<tr data-pid="${x.pid || ""}" data-act="${act}">
         <td data-label="Customer"><select data-v="acc"><option value="">— choose customer —</option>${accountOpts(o, x.accountId)}<option value="__new">+ Not in Master Plan…</option></select>
           <input data-v="name" placeholder="New customer name" hidden /></td>
@@ -1478,30 +1478,72 @@
   // ----- Orders ledger -----
   function orders() {
     const Q = quarter(D);
-    const list = S.orders.filter((x) => selOwner === "all" || x.owner === selOwner).sort((a, b) => b.date.localeCompare(a.date));
+    const ow0 = selOwner === "all" ? me() : selOwner;
+    const list = S.orders.filter((x) => selOwner === "all" || x.owner === selOwner).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const acc = (x) => (x.accountId ? S.accounts.find((a) => a.id === x.accountId) : null);
     return `${ownerTabs(true)}
+    <div class="card"><h2>Orders${selOwner === "all" ? " · team" : " · " + esc(ownerName(selOwner))}</h2>
+      <p class="small">${Q.label}: <b>${list.filter((x) => x.date >= Q.start && x.date <= Q.end).length}</b> order(s) · <b>${cr(sumV(list.filter((x) => x.date >= Q.start && x.date <= Q.end)))}</b></p>
+      <div class="table-wrap"><table class="order-table"><thead><tr><th>Date</th>${selOwner === "all" ? "<th>Owner</th>" : ""}<th>Customer</th><th>Project</th><th>PO / ref</th><th class="num">Value</th><th></th></tr></thead><tbody>
+      ${list.map((x) => { const pr = x.projectId ? S.projects.find((y) => y.id === x.projectId) : null;
+        return `<tr><td data-label="Date">${fmtD(x.date)}</td>${selOwner === "all" ? `<td data-label="Owner">${esc(ownerName(x.owner))}</td>` : ""}
+          <td data-label="Customer">${esc(acc(x) ? accLabel(acc(x)) : x.customer)}</td><td data-label="Project">${esc(x.project || "–")}${x.source === "import" ? ` <span class="small muted">(SPELT import)</span>` : ""}${pr && pr.pendingCr ? `<span class="cell-val">pending collection ${cr(pr.pendingCr)}</span>` : ""}</td>
+          <td data-label="PO / ref">${esc(x.ref || "–")}</td><td data-label="Value" class="num"><b>${cr(num(x.value))}</b></td><td class="del"><button class="small danger" data-odel="${x.id}" aria-label="Delete order">×</button></td></tr>`; }).join("") || `<tr><td colspan="7" class="muted">No orders yet.</td></tr>`}
+      </tbody></table></div>
+      <p class="small muted">Orders booked here appear under <b>Retain – Orders</b> in Daily visits for that customer.</p></div>
+
     <div class="card no-print"><h2>Book an order</h2><div class="form">
-      <label>Owner<select id="o-owner">${ownerOpts(selOwner === "all" ? S.settings.deviceOwner : selOwner)}</select></label>
-      <label>Date<input id="o-date" type="date" value="${D}" /></label><label>Customer<input id="o-cust" /></label><label>Project<input id="o-proj" /></label>
-      <label>Value (Rs Cr)<input id="o-val" type="number" step="0.01" min="0" /></label><button id="o-add" type="button">Add</button></div></div>
-    <div class="card"><h2>Orders by sales officer · ${Q.label}</h2>
-      <div class="table-wrap"><table><thead><tr><th>Owner</th><th class="num">Orders this quarter</th><th class="num">Value this quarter</th><th class="num">Booked incl. opening</th><th class="num">Quarter target</th><th class="num">From SPELT import</th><th class="num">Q3+Q4 booked</th></tr></thead><tbody>
+      ${isOfficer() ? "" : `<label>Sales officer<select id="o-owner">${ownerOpts(ow0)}</select></label>`}
+      <label>Customer (Master Plan)<select id="o-acc">${orderAccOpts(ow0)}</select></label>
+      <label id="o-cust-l" hidden>New customer name<input id="o-cust" placeholder="Name of the new customer" /></label>
+      <label>Project<select id="o-prj">${orderProjOpts(null)}</select></label>
+      <label>Order date<input id="o-date" type="date" value="${D}" /></label>
+      <label>Value (Rs Cr)<input id="o-val" type="number" step="0.01" min="0" /></label>
+      <label>PO / reference no.<input id="o-ref" /></label>
+      <button id="o-add" type="button">Book order</button></div>
+      <p class="small muted">Choosing a project marks it Won. A customer not in the Master Plan is added to it.</p></div>
+
+    ${isOfficer() ? "" : `<div class="card"><h2>Orders by sales officer · ${Q.label}</h2>
+      <div class="table-wrap"><table><thead><tr><th>Sales officer</th><th class="num">Orders this quarter</th><th class="num">Value this quarter</th><th class="num">Booked incl. opening</th><th class="num">Quarter target</th><th class="num">Q3+Q4 booked</th></tr></thead><tbody>
       ${team().map((o) => { const qo = S.orders.filter((x) => x.owner === o.id && x.date >= Q.start && x.date <= Q.end); const m = metrics(o.id, D);
         const h2 = PERIOD.qs.reduce((t, q) => t + bookedInQuarter(o.id, Q.fy, q, PERIOD.end), 0);
-        return `<tr><td>${esc(o.name)}</td><td class="num">${qo.length}</td><td class="num">${cr(sumV(qo))}</td><td class="num"><b>${cr(m.booked)}</b></td><td class="num">${cr(m.eff)}</td><td class="num">${qo.filter((x) => x.source === "import").length}</td><td class="num">${cr(h2)} of ${cr(num(o.annual))}</td></tr>`; }).join("")}
-      </tbody></table></div></div>
-    <div class="card"><h2>Orders</h2>
-      <p class="small">${Q.label} total: <b>${cr(sumV(list.filter((x) => x.date >= Q.start && x.date <= Q.end)))}</b> (excludes opening balances in Settings)</p>
-      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Owner</th><th>Customer</th><th>Project</th><th class="num">Value</th><th></th></tr></thead><tbody>
-      ${list.map((x) => `<tr><td>${fmtD(x.date)}</td><td>${esc(ownerName(x.owner))}</td><td>${esc(x.customer)}</td><td>${esc(x.project)}${x.source === "import" ? ` <span class="small muted">(SPELT import)</span>` : ""}</td><td class="num">${cr(num(x.value))}</td><td><button class="small danger" data-odel="${x.id}">×</button></td></tr>`).join("") || `<tr><td colspan="6" class="muted">No orders yet.</td></tr>`}
-      </tbody></table></div></div>`;
+        return `<tr><td>${esc(o.name)}</td><td class="num">${qo.length}</td><td class="num">${cr(sumV(qo))}</td><td class="num"><b>${cr(m.booked)}</b></td><td class="num">${cr(m.eff)}</td><td class="num">${cr(h2)} of ${cr(num(o.annual))}</td></tr>`; }).join("")}
+      </tbody></table></div></div>`}`;
+  }
+  const orderAccOpts = (o) => `<option value="">— choose customer —</option>${accountOpts(o)}<option value="__new">+ Not in Master Plan…</option>`;
+  function orderProjOpts(a) {
+    const ps = a ? accountProjects(a).filter((x) => x.status !== "lost" && !S.orders.some((y) => y.projectId === x.id)) : [];
+    return `<option value="">${a ? (ps.length ? "— no specific project —" : "— no open projects —") : "— choose the customer first —"}</option>${ps.map((x) => `<option value="${x.id}">${esc(x.name)} · ${projStatus(x)}${num(x.value) ? " · " + cr(num(x.value)) : ""}</option>`).join("")}`;
   }
   bind.orders = () => {
     bindOwnerTabs();
-    $("#o-add").onclick = () => { const v = num($("#o-val").value); const c = $("#o-cust").value.trim(); if (!c || v <= 0) return toast("Enter customer and value");
-      S.orders.push({ id: uid(), owner: $("#o-owner").value, date: $("#o-date").value || D, customer: c, project: $("#o-proj").value.trim(), value: v }); save(); render(); };
+    const ownerSel = () => ($("#o-owner") ? $("#o-owner").value : me());
+    if ($("#o-owner")) $("#o-owner").onchange = () => { $("#o-acc").innerHTML = orderAccOpts(ownerSel()); $("#o-prj").innerHTML = orderProjOpts(null); $("#o-cust-l").hidden = true; };
+    $("#o-acc").onchange = () => {
+      const v = $("#o-acc").value; $("#o-cust-l").hidden = v !== "__new"; if (v === "__new") $("#o-cust").focus();
+      const a = S.accounts.find((x) => x.id === v); $("#o-prj").innerHTML = orderProjOpts(a || null);
+      if (a) { const pr = accountProjects(a)[0]; if (pr && !$("#o-val").value && num(pr.value)) $("#o-val").placeholder = String(num(pr.value)); }
+    };
+    $("#o-prj").onchange = () => { const pr = S.projects.find((x) => x.id === $("#o-prj").value); if (pr && !$("#o-val").value && num(pr.value)) $("#o-val").value = num(pr.value); };
+    $("#o-add").onclick = () => {
+      const o = ownerSel(); const v = num($("#o-val").value); let accId = $("#o-acc").value;
+      if (!accId) return toast("Choose the customer");
+      if (v <= 0) return toast("Enter the order value");
+      if (accId === "__new") {
+        const nm = $("#o-cust").value.trim(); if (!nm) return toast("Enter the new customer's name");
+        let a = S.accounts.find((x) => x.owner === o && !x.archived && x.name.toLowerCase() === nm.toLowerCase());
+        if (!a) { a = { id: uid(), owner: o, name: nm, type: "Other", potential: "Medium", stage: "Sprouting", stageDate: D, history: [], createdAt: D, updatedAt: localStamp(),
+          nextAction: "", nextDate: "", contact: "", city: "", notes: "Added from Orders" }; S.accounts.push(a); }
+        accId = a.id;
+      }
+      const a = S.accounts.find((x) => x.id === accId); const pr = S.projects.find((x) => x.id === $("#o-prj").value);
+      const date = $("#o-date").value || D;
+      S.orders.push({ id: uid(), owner: o, date, accountId: accId, customer: a.name, project: pr ? pr.name : "", projectId: pr ? pr.id : undefined, value: v, ref: $("#o-ref").value.trim() });
+      if (pr && pr.status === "open") { pr.status = "won"; pr.wonDate = date; }
+      save(); toast(`Order booked: ${a.name} · ${cr(v)}`); selOwner = selOwner === "all" ? "all" : o; render();
+    };
     $$("[data-odel]").forEach((b) => b.onclick = () => { if (!confirm("Delete this order?")) return; const o = S.orders.find((x) => x.id === b.dataset.odel);
-      if (o.projectId) { const p = S.projects.find((p) => p.id === o.projectId); if (p) { p.status = "open"; p.stageDate = D; } }
+      if (o.projectId) { const p = S.projects.find((p) => p.id === o.projectId); if (p && p.status === "won") { p.status = "open"; p.stageDate = D; } }
       S.orders = S.orders.filter((x) => x.id !== b.dataset.odel); save(); render(); });
   };
 

@@ -196,3 +196,12 @@ label.yes input { width: 1.4rem; height: 1.4rem; }
 .visit-sec.sec-reach { border-color: #1c5cab; } .visit-sec.sec-convert { border-color: #2a78d6; } .visit-sec.sec-retain { border-color: #0a650a; }
 .visit-table td select { width: 100%; }
 @media (max-width: 640px) { .visit-table td[data-label="Project"], .visit-table td[data-label="Order"] { flex-wrap: wrap; } .visit-table td[data-label="Project"] > select, .visit-table td[data-label="Order"] > select { flex: 1 1 60%; } .visit-table td[data-label="Project"] .cell-val, .visit-table td[data-label="Order"] .cell-val { flex-basis: 100%; text-align: right; } }
+#toast { pointer-events: none; }
+@media (max-width: 640px) { /* orders as small cards on phones */
+  .order-table thead { display: none; }
+  .order-table tr { display: block; border: 1px solid var(--line); border-radius: 8px; margin-bottom: .5rem; padding: .3rem .5rem; position: relative; }
+  .order-table td { display: flex; justify-content: space-between; gap: .5rem; border: 0; padding: .15rem 0; text-align: right; }
+  .order-table td::before { content: attr(data-label); font-size: .78rem; font-weight: 700; color: var(--ink-2); text-align: left; }
+  .order-table td.del { position: absolute; top: .3rem; right: .4rem; padding: 0; } .order-table td.del::before { content: none; }
+  .order-table td[data-label="Date"] { padding-right: 2.2rem; }
+}
