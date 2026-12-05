@@ -205,3 +205,10 @@ label.yes input { width: 1.4rem; height: 1.4rem; }
   .order-table td.del { position: absolute; top: .3rem; right: .4rem; padding: 0; } .order-table td.del::before { content: none; }
   .order-table td[data-label="Date"] { padding-right: 2.2rem; }
 }
+
+/* Phones: every tab visible – the tab bar wraps instead of scrolling sideways */
+@media (max-width: 640px) {
+  nav#tabs { flex-wrap: wrap; overflow-x: visible; gap: .3rem; border-bottom: 0; }
+  nav#tabs a { padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: .9rem; }
+  nav#tabs a.active { border-color: var(--brand); }
+}

@@ -1,5 +1,5 @@
 // Bump CACHE_VERSION whenever app files change so installed apps update.
-const CACHE_VERSION = "po-tracker-v23";
+const CACHE_VERSION = "po-tracker-v24";
 const ASSETS = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
@@ -15,7 +15,8 @@ self.addEventListener("activate", (e) => {
 // Network first so updates show up; cache when offline.
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
-  e.respondWith(fetch(e.request).then((res) => {
+  // no-cache: always ask the server for the newest file (GitHub Pages lets browsers reuse files for 10 minutes)
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then((res) => {
     if (res.ok && new URL(e.request.url).origin === location.origin) {
       const copy = res.clone();
       caches.open(CACHE_VERSION).then((c) => c.put(e.request, copy));
