@@ -139,7 +139,9 @@
         };
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") saveCount(); });
         card.append(el("div", { class: "count-row" }, inp,
-          el("button", { type: "button", class: "secondary small", onclick: saveCount }, `Save ${a.goal.unit}`)));
+          el("button", { type: "button", class: "secondary small", onclick: saveCount }, `Save ${a.goal.unit}`),
+          /step/i.test(a.goal.unit) ? el("button", { type: "button", class: "secondary small", title: "Paste the steps your Apple Health shortcut copied",
+            onclick: () => pasteSteps(a, viewDate) }, "📋 Paste") : null));
       }
 
       const sessions = day(viewDate).sessions.filter((s) => s.a === a.id);
@@ -169,6 +171,46 @@
     const at = viewDate === dateKey() ? Date.now() : fromKey(viewDate).setHours(12);
     day(viewDate, true).sessions.push({ a: a.id, min, at });
     save(); render();
+  }
+
+  // ---------- steps from Apple Health (via an iPhone Shortcut) ----------
+  const stepsActivity = () => state.activities.find((a) => a.goal && /step/i.test(a.goal.unit));
+  function parseCount(text) {
+    const m = String(text || "").replace(/[,\s]/g, "").match(/\d+(\.\d+)?/);
+    return m ? Math.round(Number(m[0])) : null;
+  }
+  function setSteps(a, k, n, source) {
+    day(k, true).counts[a.id] = n;
+    save(); render();
+    toast(`${a.name}: ${n.toLocaleString()} ${a.goal.unit} saved${source ? ` from ${source}` : ""}`);
+  }
+  async function pasteSteps(a, k) {
+    let text = null;
+    try { text = await navigator.clipboard.readText(); } catch { /* blocked or denied */ }
+    const n = parseCount(text);
+    if (n == null) {
+      alert("No step count found on the clipboard. Run your \"Daily steps\" shortcut first (see the More tab), then tap Paste.");
+      return;
+    }
+    setSteps(a, k, n, "Apple Health");
+  }
+  // Opening Daily with ?steps=8432 (optionally &date=YYYY-MM-DD) saves the steps.
+  function stepsFromUrl() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("steps")) return;
+    const n = parseCount(q.get("steps"));
+    const k = /^\d{4}-\d{2}-\d{2}$/.test(q.get("date") || "") ? q.get("date") : dateKey();
+    history.replaceState(null, "", location.pathname + location.hash);
+    const a = stepsActivity();
+    if (!a) return toast("Add an activity with a goal in steps to save step counts.");
+    if (n != null) setSteps(a, k, n, "Apple Health");
+  }
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 4000);
   }
 
   $("day-prev").addEventListener("click", () => { viewDate = addDays(viewDate, -1); renderToday(); });
@@ -735,6 +777,7 @@
 
   // ---------- start ----------
   route();
+  stepsFromUrl();
   // Resume a session that was running when the app was closed or reloaded.
   try {
     const saved = JSON.parse(localStorage.getItem(SESSION_KEY));

@@ -194,3 +194,13 @@ legend { font-weight: 600; padding: 0 .3rem; }
 .readings button { background: none; color: var(--muted); min-height: 32px; padding: 0 .5rem; }
 details.why summary { cursor: pointer; font-weight: 600; }
 details.why p { color: var(--muted); font-size: .92rem; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: #1d4e4a; color: #fff; padding: .7rem 1rem; border-radius: 10px; z-index: 60;
+  max-width: 92vw; box-shadow: 0 4px 16px rgba(0,0,0,.25); font-weight: 600;
+}
+.steps-howto { padding-left: 1.2rem; margin: .6rem 0; }
+.steps-howto li { margin-bottom: .45rem; }
+#health-help details summary { cursor: pointer; font-weight: 600; margin-top: .4rem; }
+#health-help code { word-break: break-all; font-size: .85em; }

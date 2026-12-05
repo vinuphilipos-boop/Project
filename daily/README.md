@@ -13,7 +13,15 @@ YouTube videos, and a screen time tab. Published at https://vinuphilipos-boop.gi
 - **Screen time**: type in the total your phone shows (Digital Wellbeing on Android, Screen Time on iPhone)
   a few times a day; it shows the total against a daily goal, a through-the-day chart and the last 7 days.
   A web app cannot read the phone's screen time itself; that needs a native (app store) app.
-- **Backup**: export / import everything as a JSON file; chime and keep-screen-on settings.
+- **More**: how to bring steps in from Apple Health, export / import everything as a JSON file, and the
+  chime and keep-screen-on settings.
+
+## Steps from Apple Health (iPhone)
+
+An iPhone Shortcut (*Find Health Samples* Steps, today, grouped by day → *Calculate Statistics* Sum →
+*Round Number* → *Copy to Clipboard*) copies today's steps; the **📋 Paste** button on any activity whose
+goal unit is "steps" saves them. Opening the app as `.../daily/?steps=8432` (optionally `&date=YYYY-MM-DD`)
+also saves them, for people using Daily in Safari. Full steps are on the More tab.
 
 ## Sessions
 

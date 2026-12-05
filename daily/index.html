@@ -27,7 +27,7 @@
     <a href="#today">Today</a>
     <a href="#activities">Activities</a>
     <a href="#screen">Screen time</a>
-    <a href="#more">Backup</a>
+    <a href="#more">More</a>
   </nav>
 
   <main>
@@ -99,7 +99,32 @@
 
     <!-- BACKUP -->
     <section id="view-more" class="view" hidden>
-      <h2>Backup</h2>
+      <h2>More</h2>
+      <div class="card" id="health-help">
+        <h3>Steps from Apple Health</h3>
+        <p class="muted">Your watch's steps go into Apple Health on your iPhone. A one-time Shortcut copies today's total,
+          then you tap <strong>📋 Paste</strong> on the Walking card.</p>
+        <ol class="steps-howto">
+          <li>Open the <strong>Shortcuts</strong> app → <strong>+</strong> to make a new shortcut. Name it <em>Daily steps</em>.</li>
+          <li>Add the action <strong>Find Health Samples</strong>. Set <em>Type</em> to <strong>Steps</strong>,
+            add the filter <em>Start Date</em> <strong>is today</strong>, and set <em>Group By</em> to <strong>Day</strong>
+            (this avoids counting iPhone and Watch steps twice).</li>
+          <li>Add <strong>Calculate Statistics</strong> → <strong>Sum</strong> of the Health Samples.</li>
+          <li>Add <strong>Round Number</strong> (to Ones place), then <strong>Copy to Clipboard</strong>.</li>
+          <li>Optional: add <strong>Show Notification</strong> with the Rounded Number so you see the count.</li>
+          <li>Run it once and tap <strong>Allow</strong> when it asks for access to Health.</li>
+        </ol>
+        <p class="muted">Then any time: run <em>Daily steps</em> (from a Home Screen widget, the Share sheet, or
+          “Hey Siri, Daily steps”), open Daily and tap <strong>📋 Paste</strong>. Check the number once against the
+          Health app; if it's about double, the <em>Group By: Day</em> setting in step 2 is missing.</p>
+        <details>
+          <summary>Using Daily in Safari instead of the Home Screen app?</summary>
+          <p class="muted">Replace <em>Copy to Clipboard</em> with <strong>Open URLs</strong> and the URL
+            <code>https://vinuphilipos-boop.github.io/Project/daily/?steps=</code> followed by the Rounded Number.
+            Running the shortcut then opens Daily with the steps already saved. (iPhone keeps the Home Screen app's
+            data separate from Safari's, so this only works if you use Daily in Safari.)</p>
+        </details>
+      </div>
       <div class="card">
         <p>Everything is stored on this device only. Export a backup file now and then, or to move to another phone.</p>
         <div class="btn-row">
@@ -114,6 +139,8 @@
       </div>
     </section>
   </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
 
   <!-- SESSION (full screen) -->
   <div id="session" class="session" hidden>
