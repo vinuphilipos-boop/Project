@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Daily habits with timed YouTube sessions, plus a screen time log." />
+  <meta name="theme-color" content="#1d4e4a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Daily" />
+  <title>Daily</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Daily</h1>
+      <p class="subtitle" id="today-label"></p>
+    </div>
+    <button id="install-btn" type="button" hidden>Install app</button>
+  </header>
+
+  <nav id="tabs">
+    <a href="#today">Today</a>
+    <a href="#activities">Activities</a>
+    <a href="#screen">Screen time</a>
+    <a href="#more">Backup</a>
+  </nav>
+
+  <main>
+    <!-- TODAY -->
+    <section id="view-today" class="view">
+      <div class="day-nav">
+        <button type="button" class="ghost" id="day-prev" aria-label="Previous day">‹</button>
+        <div><strong id="day-title"></strong><div class="muted" id="day-summary"></div></div>
+        <button type="button" class="ghost" id="day-next" aria-label="Next day">›</button>
+      </div>
+      <div id="today-list" class="cards"></div>
+    </section>
+
+    <!-- ACTIVITIES -->
+    <section id="view-activities" class="view" hidden>
+      <div class="row-between">
+        <h2>Activities</h2>
+        <button type="button" id="add-activity">+ Add activity</button>
+      </div>
+      <p class="muted">Each activity has a timer length and, if you like, YouTube videos that play during the session. Use ↑ ↓ to set the order on the Today tab.</p>
+      <div id="activity-list" class="cards"></div>
+    </section>
+
+    <!-- SCREEN TIME -->
+    <section id="view-screen" class="view" hidden>
+      <h2>Screen time</h2>
+      <div class="card">
+        <div class="screen-head">
+          <div>
+            <div class="muted">Today so far</div>
+            <div class="hero" id="screen-total">—</div>
+            <div class="muted" id="screen-goal-note"></div>
+          </div>
+          <div class="meter" id="screen-meter"></div>
+        </div>
+        <form id="screen-form" class="screen-form" autocomplete="off">
+          <label>Hours <input id="screen-h" type="number" min="0" max="24" inputmode="numeric" placeholder="0" /></label>
+          <label>Minutes <input id="screen-m" type="number" min="0" max="59" inputmode="numeric" placeholder="0" /></label>
+          <button type="submit">Update</button>
+        </form>
+        <p class="hint">Enter the total your phone shows for today (Android: <em>Settings → Digital Wellbeing</em>;
+          iPhone: <em>Settings → Screen Time</em>). Update it a few times a day to see how it builds up.</p>
+      </div>
+
+      <div class="card">
+        <h3>Through the day</h3>
+        <div id="screen-day-chart" class="chart"></div>
+        <ul id="screen-readings" class="readings"></ul>
+      </div>
+
+      <div class="card">
+        <h3>Last 7 days</h3>
+        <div id="screen-week-chart" class="chart"></div>
+      </div>
+
+      <div class="card">
+        <label class="inline">Daily screen time goal
+          <input id="screen-goal" type="number" min="15" max="1440" step="15" inputmode="numeric" /> minutes</label>
+      </div>
+
+      <details class="card why">
+        <summary>Why do I type it in?</summary>
+        <p>Phones only share screen time with apps installed from the app store, and only after you give
+          permission. A web app like this one can't read it. The numbers you enter here stay on this device.
+          If you want it fully automatic later, the next step is a small Android app that reads Digital Wellbeing
+          (with your permission) and feeds this tab.</p>
+      </details>
+    </section>
+
+    <!-- BACKUP -->
+    <section id="view-more" class="view" hidden>
+      <h2>Backup</h2>
+      <div class="card">
+        <p>Everything is stored on this device only. Export a backup file now and then, or to move to another phone.</p>
+        <div class="btn-row">
+          <button type="button" id="export-btn">Export backup</button>
+          <label class="button secondary" for="import-file">Import backup</label>
+          <input id="import-file" type="file" accept="application/json,.json" hidden />
+        </div>
+      </div>
+      <div class="card">
+        <label class="check"><input type="checkbox" id="set-chime" /> Play a chime when a session ends</label>
+        <label class="check"><input type="checkbox" id="set-awake" /> Keep the screen on during a session</label>
+      </div>
+    </section>
+  </main>
+
+  <!-- SESSION (full screen) -->
+  <div id="session" class="session" hidden>
+    <div class="session-inner">
+      <div class="session-top">
+        <h2 id="s-title"></h2>
+        <button type="button" class="ghost light" id="s-close" aria-label="Close">✕</button>
+      </div>
+
+      <div id="s-setup">
+        <label class="s-label">How long?</label>
+        <div class="chips" id="s-chips"></div>
+        <label class="inline light">Minutes <input id="s-minutes" type="number" min="1" max="600" inputmode="numeric" /></label>
+        <div id="s-video-pick-wrap">
+          <label class="s-label" for="s-video-pick">Video</label>
+          <select id="s-video-pick"></select>
+        </div>
+        <button type="button" id="s-start" class="big">Start</button>
+      </div>
+
+      <div id="s-running" hidden>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+            <circle cx="60" cy="60" r="54" class="ring-bg" />
+            <circle cx="60" cy="60" r="54" class="ring-fg" id="s-ring" />
+          </svg>
+          <div class="ring-text"><div id="s-left">15:00</div><div class="muted light" id="s-ends"></div></div>
+        </div>
+        <div class="btn-row center">
+          <button type="button" id="s-pause" class="secondary">Pause</button>
+          <button type="button" id="s-plus" class="secondary">+5 min</button>
+          <button type="button" id="s-stop" class="danger">Finish now</button>
+        </div>
+      </div>
+
+      <div id="s-done" hidden>
+        <div class="done-big">✓</div>
+        <p id="s-done-text"></p>
+        <button type="button" id="s-done-close" class="big">Back to today</button>
+      </div>
+
+      <div id="s-player-wrap" class="player-wrap" hidden><div id="s-player"></div></div>
+      <p class="hint light" id="s-hint">Keep this screen open: on most phones videos stop when the screen locks or you switch apps. The timer keeps counting either way.</p>
+    </div>
+  </div>
+
+  <!-- EDIT ACTIVITY -->
+  <dialog id="edit-dialog">
+    <form method="dialog" id="edit-form" autocomplete="off">
+      <h3 id="edit-heading">Activity</h3>
+      <div class="grid2">
+        <label>Name <input id="e-name" required maxlength="40" /></label>
+        <label>Icon <input id="e-icon" maxlength="4" placeholder="🧘" /></label>
+      </div>
+      <label>Timer (minutes) <input id="e-minutes" type="number" min="1" max="600" required inputmode="numeric" /></label>
+      <fieldset>
+        <legend>Daily count goal (optional)</legend>
+        <div class="grid2">
+          <label>Goal <input id="e-goal" type="number" min="1" inputmode="numeric" placeholder="10000" /></label>
+          <label>Unit <input id="e-unit" maxlength="20" placeholder="steps" /></label>
+        </div>
+        <p class="hint">For things you count, like steps or pages. When set, the activity is done when you reach the count.</p>
+      </fieldset>
+      <fieldset>
+        <legend>YouTube videos</legend>
+        <ul id="e-videos" class="video-list"></ul>
+        <div class="video-add">
+          <input id="e-url" placeholder="Paste a YouTube link" inputmode="url" />
+          <input id="e-vlabel" placeholder="Name (optional)" maxlength="60" />
+          <button type="button" id="e-add-video" class="secondary">Add</button>
+        </div>
+        <p class="hint" id="e-url-msg">Videos, Shorts and playlist links all work. If a video ends before the timer, the next one plays.</p>
+      </fieldset>
+      <div class="btn-row">
+        <button type="submit" value="save">Save</button>
+        <button type="submit" value="cancel" class="secondary" formnovalidate>Cancel</button>
+        <button type="button" id="e-delete" class="danger right">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

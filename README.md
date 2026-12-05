@@ -4,6 +4,9 @@
 >
 > And the [Meetings Tracker](po-tracker/README.md) (formerly PO Tracker): the sales team's Master Plan and daily
 > customer visits, published at https://vinuphilipos-boop.github.io/Project/po-tracker/
+>
+> And [Daily](daily/README.md): daily habits (meditation, yoga, walking, reading…) with timed YouTube
+> sessions and a screen time tab, published at https://vinuphilipos-boop.github.io/Project/daily/
 
 # Eisenhower Box
 
