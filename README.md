@@ -7,6 +7,9 @@
 >
 > And [Daily](daily/README.md): daily habits (meditation, yoga, walking, reading…) with timed YouTube
 > sessions and a screen time tab, published at https://vinuphilipos-boop.github.io/Project/daily/
+>
+> And [Goals](goals/README.md): long-term personal and professional goals with milestones, and daily, weekly,
+> monthly and quarterly actions, published at https://vinuphilipos-boop.github.io/Project/goals/
 
 # Eisenhower Box
 
