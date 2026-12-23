@@ -66,6 +66,15 @@
     <section id="view-more" class="view" hidden>
       <h2>More</h2>
       <div class="card">
+        <h3>Load your plan</h3>
+        <p>If you were given a plan code, enter it to add your goals. Everything you already have stays.</p>
+        <form id="plan-form" autocomplete="off">
+          <label>Plan code <input id="plan-code" required maxlength="40" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
+          <p class="bad" id="plan-error" role="alert" hidden></p>
+          <div class="btn-row"><button type="submit" id="plan-btn">Load plan</button></div>
+        </form>
+      </div>
+      <div class="card">
         <h3>Backup</h3>
         <p>Everything is stored on this device only. Export a backup file now and then, or to move to another phone or computer.</p>
         <p>Importing a backup replaces everything here. Importing a file of goals to add keeps what you have. You're asked to confirm either way.</p>

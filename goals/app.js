@@ -601,6 +601,36 @@
     location.hash = fresh.length === 1 ? `goal/${fresh[0].id}` : "goals";
   }
 
+  // ---------- plan from the site ----------
+  // plan.enc.json is public but encrypted (AES-GCM, key derived from the plan code), so only someone with the code can read it.
+  async function decryptPlan(box, code) {
+    const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const raw = new TextEncoder().encode(code.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    const base = await crypto.subtle.importKey("raw", raw, "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(box.salt), iterations: box.iterations },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(box.iv) }, key, bytes(box.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  $("plan-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("plan-error"), btn = $("plan-btn");
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    err.hidden = true; btn.disabled = true;
+    try {
+      let box, data;
+      try {
+        const res = await fetch("plan.enc.json");
+        if (!res.ok) throw new Error("missing");
+        box = await res.json();
+      } catch { return fail("Couldn't get the plan. Check your internet connection and try again."); }
+      try { data = clean(await decryptPlan(box, $("plan-code").value)); }
+      catch { return fail("That code didn't work. Check each letter and number."); }
+      $("plan-code").value = "";
+      addGoals(data);
+    } finally { btn.disabled = false; }
+  });
+
   // ---------- install ----------
   let deferredPrompt = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; $("install-btn").hidden = false; });
