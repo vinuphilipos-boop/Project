@@ -46,7 +46,7 @@
   }
 
   // ---------- data ----------
-  // goal:   { id, title, area, why, start, target, status: active|paused|achieved, closedOn, milestones: [{ id, title, due, doneOn }] }
+  // goal:   { id, title, area, why, start, target, status: active|paused|achieved, closedOn, milestones: [{ id, title, note, due, doneOn }] }
   // action: { id, goalId, title, freq, times, days: [0-6], start, stoppedOn, log: { date: count } }
   const ALL_DAYS = [1, 2, 3, 4, 5, 6, 0];
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -65,7 +65,7 @@
         target: isDate(g.target) ? g.target : addYears(today, 1),
         status, closedOn: status === "active" ? null : isDate(g.closedOn) ? g.closedOn : today,
         milestones: (Array.isArray(g.milestones) ? g.milestones : []).filter((m) => m && text(m.title)).map((m) => ({
-          id: String(m.id || uid()), title: m.title, due: isDate(m.due) ? m.due : today,
+          id: String(m.id || uid()), title: m.title, note: text(m.note), due: isDate(m.due) ? m.due : today,
           doneOn: isDate(m.doneOn) ? m.doneOn : null,
         })),
       };
@@ -301,6 +301,7 @@
     const info = m.doneOn ? `Done ${fmt(m.doneOn)}` : late ? `Overdue, was due ${fmt(m.due)}` : `Due ${fmt(m.due)}`;
     return el("li", { class: m.doneOn ? "done" : "" },
       el("div", { class: "grow" }, el("div", { class: "row-title" }, m.title),
+        m.note ? el("div", { class: "note" }, m.note) : null,
         el("div", { class: "muted" }, el("span", { class: late ? "bad" : "" }, info),
           withGoal ? [" · ", el("a", { href: `#goal/${g.id}` }, g.title)] : null)),
       withGoal ? null : el("button", { type: "button", class: "secondary small", "aria-label": `Edit milestone: ${m.title}`, onclick: () => openMilestoneForm(g, m) }, "Edit"),
@@ -493,13 +494,14 @@
     $("m-heading").textContent = m ? "Edit milestone" : "New milestone";
     $("m-title").value = m ? m.title : "";
     $("m-due").value = m ? m.due : "";
+    $("m-note").value = m ? m.note : "";
     $("m-delete").hidden = !m;
     $("ms-dialog").showModal();
   }
   $("ms-form").addEventListener("submit", (e) => {
     const title = titleOf("m-title", e);
     if (!title) return;
-    const data = { title, due: $("m-due").value };
+    const data = { title, due: $("m-due").value, note: $("m-note").value.trim() };
     if (editing.item) Object.assign(editing.item, data);
     else editing.goal.milestones.push({ id: uid(), ...data, doneOn: null });
     commit();
@@ -572,17 +574,32 @@
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    let data;
+    let data, adding;
     try {
       data = JSON.parse(await f.text());
       if (!data || !Array.isArray(data.goals)) throw new Error("not a backup");
+      adding = data.add === true; // a file of goals to add, not a full backup
       data = clean(data);
     } catch { alert("That file isn't a Goals backup."); return; }
+    if (adding) { addGoals(data); return; }
     if (!confirm(`Replace everything on this device with this backup (${plural(data.goals.length, "goal")}, ${plural(data.actions.length, "action")})?`)) return;
     state = data;
     commit();
     toast("Backup restored");
   });
+
+  // Adds the file's goals to the ones already here. Goals added before are left alone.
+  function addGoals(data) {
+    const fresh = data.goals.filter((g) => !goalOf(g.id));
+    if (!fresh.length) { alert("Nothing to add: these goals are already in the app."); return; }
+    if (!confirm(`Add ${fresh.map((g) => `"${g.title}"`).join(", ")} to your goals? Everything you already have stays.`)) return;
+    const ids = new Set(fresh.map((g) => g.id));
+    state.goals.push(...fresh);
+    state.actions.push(...data.actions.filter((a) => ids.has(a.goalId)));
+    commit();
+    toast(`${plural(fresh.length, "goal")} added`);
+    location.hash = fresh.length === 1 ? `goal/${fresh[0].id}` : "goals";
+  }
 
   // ---------- install ----------
   let deferredPrompt = null;

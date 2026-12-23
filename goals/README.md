@@ -11,7 +11,8 @@ milestones and repeating actions. Published at https://vinuphilipos-boop.github.
 - **Goals**: all goals, or only personal / professional ones. Open a goal to add milestones and actions,
   pause it, or mark it achieved.
 - **Timeline**: every milestone and target date, quarter by quarter.
-- **More**: export / import everything as a JSON file.
+- **More**: export / import everything as a JSON file. A backup replaces what is in the app; a file with
+  `"add": true` at the top level adds its goals and keeps the rest (a goal whose `id` is already there is skipped).
 
 ## How things are counted
 

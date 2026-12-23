@@ -68,10 +68,11 @@
       <div class="card">
         <h3>Backup</h3>
         <p>Everything is stored on this device only. Export a backup file now and then, or to move to another phone or computer.</p>
+        <p>Importing a backup replaces everything here. Importing a file of goals to add keeps what you have. You're asked to confirm either way.</p>
         <p class="muted" id="backup-note"></p>
         <div class="btn-row">
           <button type="button" id="export-btn">Export backup</button>
-          <button type="button" class="secondary" id="import-btn">Import backup</button>
+          <button type="button" class="secondary" id="import-btn">Import file</button>
           <input id="import-file" type="file" accept="application/json,.json" hidden />
         </div>
       </div>
@@ -123,6 +124,7 @@
       <h3 id="m-heading">New milestone</h3>
       <label>Milestone <input id="m-title" required maxlength="120" placeholder="Finish a 10 km race" /></label>
       <label>Due <input id="m-due" type="date" required /></label>
+      <label>Notes (optional) <textarea id="m-note" rows="3" maxlength="500"></textarea></label>
       <div class="btn-row">
         <button type="submit" value="save">Save milestone</button>
         <button type="button" class="secondary" data-close>Cancel</button>
