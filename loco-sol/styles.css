@@ -68,25 +68,36 @@ button, select, input { font: inherit; }
 .stick::before { --d: calc(104px * var(--size)); width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border: 3px solid rgba(255, 233, 191, .6); background: rgba(42, 18, 11, .2); }
 .stick i { width: 46px; height: 46px; left: -23px; top: -23px; background: var(--paper); } .stick.sprint i { background: var(--gold); }
 .pad { --u: calc(1px * var(--size)); position: absolute; right: calc(14px + var(--r)); bottom: calc(14px + var(--b)); width: 0; height: 0; }
-.b { position: absolute; display: grid; place-items: center; padding: 0; border: 2px solid rgba(255, 233, 191, .75); border-radius: 50%; background: rgba(42, 18, 11, .42); color: var(--paper); font: 17px/1 var(--display); touch-action: none; }
+.b { position: absolute; display: grid; place-items: center; padding: 0; border: 2px solid rgba(255, 233, 191, .75); border-radius: 50%; background: rgba(42, 18, 11, .55); color: var(--paper); font: 17px/1 var(--display); touch-action: none; }
 .b.on { background: var(--gold); color: var(--ink); }
 .b.hot { background: var(--red); border-color: var(--gold); }
-.pad .b { width: calc(64 * var(--u)); height: calc(64 * var(--u)); right: calc(var(--x) * var(--u)); bottom: calc(var(--y) * var(--u)); }
-.pad .fire { width: calc(88 * var(--u)); height: calc(88 * var(--u)); --x: 62; --y: 62; font-size: 22px; }
-.pad .jump { --x: 2; --y: 4; } .pad .roll { --x: 78; --y: -8; --y: 0; right: calc(84 * var(--u)); bottom: calc(-4 * var(--u)); width: calc(58 * var(--u)); height: calc(58 * var(--u)); }
-.pad .dive { --x: 160; --y: 54; } .pad .melee { --x: 2; --y: 158; --y: 152; font-size: 15px; } .pad .next { --x: 92; --y: 164; width: calc(54 * var(--u)); height: calc(54 * var(--u)); font-size: 14px; }
-.pad .gas { width: calc(84 * var(--u)); height: calc(84 * var(--u)); --x: 2; --y: 6; font-size: 24px; } .pad .rev { --x: 98; --y: 0; } .pad .hand { --x: 172; --y: 20; font-size: 14px; } .pad .exit { --x: 92; --y: 156; }
+/* One big button in the corner under the thumb, three around it, two further out. --x and --y are button centres. */
+.pad .b { --d: 62; width: max(48px, calc(var(--d) * var(--u))); height: max(48px, calc(var(--d) * var(--u))); right: calc(var(--x) * var(--u)); bottom: calc(var(--y) * var(--u)); transform: translate(50%, 50%); font-size: max(12px, calc(15 * var(--u))); text-align: center; }
+.pad :is(.fire, .gas) { --d: 94; --x: 48; --y: 48; font-size: calc(23 * var(--u)); }
+.pad :is(.roll, .hand) { --x: 42; --y: 142; }
+.pad .dive, .touch.driving .fire { --d: 66; --x: 116; --y: 116; font-size: calc(17 * var(--u)); }
+.pad :is(.jump, .rev) { --x: 142; --y: 42; }
+.pad :is(.melee, .exit) { --x: 196; --y: 104; }
+.pad .next { --d: 58; --x: 104; --y: 196; }
+.pad :is(.hand, .next, .melee) { font-size: max(11px, calc(13 * var(--u))); }
 .touch:not(.driving) :is(.gas, .rev, .hand, .exit), .touch.driving :is(.jump, .roll, .dive, .melee, .next) { display: none; }
-.touch.driving .fire { --x: 74; --y: 74; width: calc(72 * var(--u)); height: calc(72 * var(--u)); }
-.b.pause { right: calc(14px + var(--r)); top: calc(12px + var(--t)); width: 48px; height: 48px; } .b.pause::before { content: ""; width: 14px; height: 16px; border: solid var(--paper); border-width: 0 5px; }
-.mirror .pad { right: auto; left: calc(14px + var(--l)); } .mirror .pad .b { right: auto !important; left: calc(var(--x) * var(--u)); }
-.is-touch .bars { left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--b)); width: 210px; gap: 2px; } .is-touch .bar .label, .is-touch .bar b { font-size: 14px; } .is-touch .bar .track { height: 8px; }
-.is-touch .gun { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(8px + var(--t)); text-align: center; } .is-touch .gun .ammo { font-size: 26px; } .is-touch .gun .name { font-size: 14px; }
-.is-touch .top { right: calc(76px + var(--r)); top: calc(20px + var(--t)); font-size: 22px; gap: 14px; }
-.is-touch .speedo { left: auto; right: calc(50% + 120px); text-align: right; bottom: calc(6px + var(--b)); font-size: 14px; } .is-touch .speedo b { font-size: 30px; } .is-touch .speedo .track { width: 76px; height: 6px; } .is-touch .fps { bottom: auto; top: calc(56px + var(--t)); font-size: 14px; }
-.is-touch .mult { font-size: 46px; } .is-touch .pts { font-size: 22px; } .is-touch .act { font-size: 16px; }
-.is-touch .moves { left: calc(20px + var(--l)); right: auto; top: calc(12px + var(--t)); text-align: left; font-size: 11px; line-height: 1.15; } .is-touch .moves li { margin-bottom: 3px; } .is-touch .moves b { font-size: 12px; } .is-touch .moves .done { display: none; }
+.b.pause { right: calc(14px + var(--r)); top: calc(10px + var(--t)); width: 48px; height: 48px; } .b.pause::before { content: ""; width: 14px; height: 16px; border: solid var(--paper); border-width: 0 5px; }
+.mirror .pad { right: auto; left: calc(14px + var(--l)); } .mirror .pad .b { right: auto; left: calc(var(--x) * var(--u)); transform: translate(-50%, 50%); }
+
+/* Status along the top, out from under the thumbs */
+.is-touch .hud { text-shadow: 0 0 2px var(--ink), 0 1px 3px var(--ink), 0 0 6px rgba(42, 18, 11, .5); }
+.is-touch .bars { left: calc(16px + var(--l)); top: calc(10px + var(--t)); bottom: auto; width: 150px; gap: 3px; } .is-touch .bar .label { font-size: 13px; line-height: 1; } .is-touch .bar b { font-size: 14px; } .is-touch .bar .track { height: 7px; margin-top: 2px; } .is-touch .bar.slow .track { height: 6px; }
+.is-touch .combo { left: calc(16px + var(--l)); top: calc(62px + var(--t)); } .is-touch .mult { font-size: 38px; } .is-touch .pts { font-size: 20px; } .is-touch .act { font-size: 15px; line-height: 1.2; } .is-touch .timer { margin: 4px 0; }
+.is-touch .gun { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(8px + var(--t)); text-align: center; } .is-touch .gun .ammo { font-size: 26px; } .is-touch .gun .name { font-size: 13px; line-height: 1.1; white-space: nowrap; }
+.is-touch .top { right: calc(74px + var(--r)); top: calc(10px + var(--t)); font-size: 18px; line-height: 1.25; gap: 0; flex-direction: column; text-align: right; }
+.is-touch .say { top: calc(56px + var(--t)); font-size: 24px; line-height: 1.1; }
+.is-touch .perfbar { font-size: 20px; }
+.is-touch .speedo { left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--b)); font-size: 14px; text-align: center; white-space: nowrap; } .is-touch .speedo b { font-size: 30px; margin-right: 4px; } .is-touch .speedo .track { width: 90px; height: 6px; margin-top: 2px; }
+.is-touch .fps { bottom: calc(8px + var(--b)); left: calc(16px + var(--l)); transform: none; font-size: 14px; }
+.is-touch .moves { left: calc(16px + var(--l)); right: auto; top: calc(62px + var(--t)); text-align: left; font-size: 12px; line-height: 1.2; } .is-touch .moves li { margin-bottom: 5px; } .is-touch .moves b { font-size: 13px; }
+.is-touch .moves .done, .is-touch .moves li:nth-child(n + 5 of :not(.done)) { display: none; } /* the next four */
 .is-touch .combo.on ~ .moves { visibility: hidden; }
+.is-touch.mirror :is(.combo, .moves) { left: auto; right: calc(16px + var(--r)); top: calc(66px + var(--t)); text-align: right; } .is-touch.mirror .timer { margin-left: auto; } .is-touch.mirror .act { justify-content: flex-end; } .is-touch.mirror .fps { left: auto; right: calc(16px + var(--r)); }
 
 /* ---- Menus ---- */
 .menu { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; display: grid; align-content: safe center; padding: calc(20px + var(--t)) calc(24px + var(--r)) calc(20px + var(--b)) calc(max(24px, 7vw) + var(--l)); background: linear-gradient(90deg, rgba(122, 34, 20, .95) 0, rgba(122, 34, 20, .88) min(520px, 70%), rgba(122, 34, 20, 0) min(900px, 130%)); }
@@ -101,5 +112,16 @@ button, select, input { font: inherit; }
 .help.wide div { grid-template-columns: 1fr 60px; max-width: 340px; } .bad { color: var(--gold); } .numbers { margin: 0; padding: 10px 12px; background: rgba(42, 18, 11, .5); font: 13px/1.45 var(--text); white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .settings summary { cursor: pointer; font: 22px/2 var(--display); } .settings label { display: grid; grid-template-columns: 1fr 190px; align-items: center; min-height: 40px; }
 .settings input { accent-color: var(--gold); justify-self: start; } .settings input[type=range] { width: 100%; } .settings input[type=checkbox] { width: 24px; height: 24px; } .settings select { padding: 6px; background: var(--paper); color: var(--ink); border: 0; }
+/* Phones are wide and short: buttons on the left, reading on the right */
+.is-touch .menu { padding: calc(14px + var(--t)) calc(20px + var(--r)) calc(14px + var(--b)) calc(20px + var(--l)); background: rgba(122, 34, 20, .9); justify-items: center; }
+.is-touch .card { width: min(760px, 100%); gap: 9px; } .is-touch .card h1 { font-size: 40px; } .is-touch .sub { font-size: 16px; line-height: 1.25; } .is-touch .note { font-size: 14px; }
+.is-touch .go { min-height: 48px; padding: 6px 12px; font-size: 19px; } .is-touch .help { margin: 0; font-size: 14px; gap: 6px; line-height: 1.25; } .is-touch .help:not(.wide) div { grid-template-columns: 88px 1fr; gap: 10px; }
+.is-touch .settings summary { font-size: 19px; } .is-touch .settings label { grid-template-columns: 1fr 130px; min-height: 48px; } .is-touch .settings select { width: 100%; min-height: 40px; }
+.is-touch .card:has(> :is(.help:not(.wide), .numbers)) { grid-template: auto auto auto auto 1fr / 1fr 1fr; column-gap: 28px; align-items: start; }
+.is-touch .card:has(> :is(.help:not(.wide), .numbers)) > * { grid-column: 1; min-width: 0; }
+.is-touch .card:has(> :is(.help:not(.wide), .numbers)) > :is(.help:not(.wide), .numbers) { grid-column: 2; grid-row: 1 / span 5; }
+.is-touch .card:has(> .help) .row { display: grid; grid-template-columns: 1fr 1fr; } .is-touch .card:has(> .help) .go:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+.is-touch .card:has(> .numbers) h1 { font-size: 27px; }
+.is-touch .numbers { font-size: 12px; overflow-wrap: anywhere; }
 .rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .sideways .rotate { display: grid; }
 @media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } }

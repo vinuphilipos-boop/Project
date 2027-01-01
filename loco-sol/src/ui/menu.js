@@ -17,13 +17,14 @@ export class Menu {
   button(card, text, fn, cls = "") {
     const b = el("button", `go ${cls}`, text, card);
     b.type = "button"; b.addEventListener("click", fn);
+    if (cls === "first" && !this.g.input.touch) b.focus({ preventScroll: true }); // for the keyboard
     return b;
   }
   title(note = "") {
     const c = this.screen("title", S.title);
     el("p", "sub", S.stage, c);
     const row = el("div", "row", undefined, c);
-    this.button(row, S.fight, () => this.g.start("waves")).focus({ preventScroll: true });
+    this.button(row, S.fight, () => this.g.start("waves"), "first");
     this.button(row, S.drive, () => this.g.start("drive"));
     this.button(row, S.practice, () => this.g.start("practice"), "quiet");
     this.button(row, S.perf.title, () => this.perf(), "quiet");
@@ -34,7 +35,7 @@ export class Menu {
     const c = this.screen("pause", S.paused);
     this.note = el("p", "note", note, c); this.note.setAttribute("role", "status");
     const row = el("div", "row", undefined, c);
-    this.button(row, S.resume, () => this.g.resume()).focus({ preventScroll: true });
+    this.button(row, S.resume, () => this.g.resume(), "first");
     this.button(row, S.restart, () => this.g.start(this.g.kind), "quiet");
     this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
     this.help(c); this.settings(c);
@@ -43,14 +44,14 @@ export class Menu {
     const c = this.screen("down", S.down);
     if (this.g.kind === "waves") el("p", "sub", S.downBody(wave, cash), c);
     const row = el("div", "row", undefined, c);
-    this.button(row, S.again, () => this.g.start(this.g.kind)).focus({ preventScroll: true });
+    this.button(row, S.again, () => this.g.start(this.g.kind), "first");
     this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
   }
   perf() {
     const c = this.screen("perf", S.perf.title);
     el("p", "sub", S.perf.note, c);
     const row = el("div", "row", undefined, c);
-    this.button(row, S.perf.short, () => this.g.start("perf", 1)).focus({ preventScroll: true });
+    this.button(row, S.perf.short, () => this.g.start("perf", 1), "first");
     this.button(row, S.perf.long, () => this.g.start("perf", 15));
     this.button(row, S.perf.back, () => this.title(), "quiet");
     this.settings(c);

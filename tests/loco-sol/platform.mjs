@@ -49,6 +49,25 @@ let r;
     g.touch.driving(false); return all.length > 5 ? out : ["buttons missing"];
   }, how);
   check(`buttons ${how} are 48 px or more, on screen and apart`, !r.length, r); }
+  for (const [w, h] of [[568, 290], [640, 290], [740, 360], [800, 300], [915, 412]]) for (const mirror of [false, true]) for (const size of [0.8, 1, 1.4]) {
+    await page.setViewportSize({ width: w, height: h });
+    r = await page.evaluate(async ([mirror, size]) => {
+      const { settings } = __loco, out = [], box = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && e.getClientRects().length).map((e) => [e.className, e.getBoundingClientRect()]);
+      const was = [settings.mirror, settings.size]; settings.mirror = mirror; settings.size = size; begin(); g.touch.layout(); g.hud.message("Take any car you like"); g.hud.combo.classList.add("on"); g.hud.mult.textContent = "x12"; g.hud.pts.textContent = "12,345";
+      for (const how of ["on foot", "driving"]) {
+        g.touch.driving(how === "driving", false, false); g.hud.speedo.classList.toggle("on", how === "driving");
+        const pads = box(".touch .b"), hud = box(".bars, .gun .ammo, .gun .name, .top, .mult, .pts, .speedo");
+        const all = [...pads.map((a) => ["pad", ...a]), ...hud.map((a) => ["hud", ...a])];
+        for (const [k, n, a] of all) { if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${how}: ${n} off screen`);
+          for (const [l, m, b] of all) if (k === "hud" && n !== m && !(n.startsWith("ammo") || m.startsWith("ammo")) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${how}: ${n} on ${m}`);
+          if (k === "pad") { if (a.width < 48) out.push(`${how}: ${n} is ${a.width}`); for (const [l, m, b] of all) if (l === "pad" && m > n && Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) < (a.width + b.width) / 2) out.push(`${how}: ${n} / ${m} overlap`); } }
+        for (const b of document.querySelectorAll(".pad .b")) if (b.offsetParent) { const t = document.createRange(); t.selectNodeContents(b); if (t.getBoundingClientRect().width > b.getBoundingClientRect().width - 6) out.push(`${b.textContent} doesn't fit`); }
+      }
+      g.touch.driving(false); g.hud.speedo.classList.remove("on"); g.hud.combo.classList.remove("on"); [settings.mirror, settings.size] = was; g.touch.layout(); return [...new Set(out)];
+    }, [mirror, size]);
+    check(`nothing collides at ${w}x${h}${mirror ? ", left-handed" : ""}, button size ${size}`, !r.length, r);
+  }
+  await page.setViewportSize({ width: 740, height: 360 });
   r = await page.evaluate(() => { begin(); const v = g.traffic.add("sedan", { x: 0, z: 9, yaw: 0 }); at(-1.9, 0.02, 9); g.hud.update(0.1); return document.querySelector(".b.melee").textContent; });
   check("the context button offers to get in", r === "Get in", r);
   r = await page.evaluate(() => { begin(); at(0, 0.02, 10, 0); const t = thug(2, 2); adv(0.2); const l = g.weapons.locks[0] === t; hold("fire"); adv(1.5); free(); return [l, t.dead]; });

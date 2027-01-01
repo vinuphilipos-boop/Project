@@ -22,6 +22,7 @@ export class Touch {
     this.root.addEventListener("pointerdown", (e) => this.down(e));
     addEventListener("pointermove", (e) => this.moved(e), { passive: true });
     for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => this.up(e));
+    addEventListener("resize", () => this.layout());
     this.layout();
   }
   button(name, label, act = name) {
@@ -42,8 +43,10 @@ export class Touch {
     this.buttons.hand.textContent = flip ? S.flip : S.btn.hand; this.buttons.hand.classList.toggle("hot", flip);
   }
   layout() {
-    this.root.style.setProperty("--size", settings.size);
-    this.root.classList.toggle("mirror", settings.mirror);
+    // Short screens get smaller buttons, and the cluster never grows into the status at the top
+    this.scale = Math.min(settings.size * Math.min(1.15, Math.max(0.84, innerHeight / 360)), (innerHeight - 76) / 225);
+    this.root.style.setProperty("--size", this.scale);
+    this.root.parentElement.classList.toggle("mirror", settings.mirror);
   }
   down(e) {
     if (this.g.mode !== "play" || this.g.kind === "perf" || e.target === this.pauseBtn) return;
@@ -66,7 +69,7 @@ export class Touch {
   moved(e) {
     const I = this.g.input;
     if (this.move?.id === e.pointerId) {
-      const R = 52 * settings.size;
+      const R = 52 * this.scale;
       let x = e.clientX - this.move.x, y = e.clientY - this.move.y;
       const l = Math.hypot(x, y);
       if (l > R) { x *= R / l; y *= R / l; }
