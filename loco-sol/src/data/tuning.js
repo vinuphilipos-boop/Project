@@ -66,6 +66,20 @@ export const T = {
     carGun: { damage: 6, accuracy: 0.5, windup: 0.6, shotGap: 0.25, burst: [2, 4], rest: [1.6, 3] },
     heli: { health: 300, height: 25, circle: 17, speed: 30, light: 9, back: 60, gun: { damage: 6, accuracy: 0.5, windup: 0.8, shotGap: 0.14, burst: [4, 7], rest: [2, 3.4] } },
   },
+  shops: {
+    start: 100, // cash in hand when exploring, until missions pay
+    reach: 1.9,
+    shells: [{ key: "shells", n: 6, price: 30 }, { key: "box", n: 18, price: 80 }],
+    food: [{ key: "snack", heal: 25, price: 20 }, { key: "meal", heal: 100, price: 60 }],
+    outfits: { // looks only
+      red: { price: 0, look: null },
+      denim: { price: 100, look: { shirt: "#3f6a92", trim: "#e9dfc8", trousers: "#2b3140" } },
+      ranch: { price: 200, look: { shirt: "#e0b04a", trim: "#7a3b1f", trousers: "#5b4130", hat: "#d8c08a" } },
+      suit: { price: 400, look: { shirt: "#22242c", trim: "#f0e6d2", trousers: "#22242c", boots: "#0f0f12" } },
+      star: { price: 800, look: { shirt: "#2fa396", trim: "#ffc247", trousers: "#f0e6d2", hat: "#f0e6d2", boots: "#c8331f" } },
+    },
+  },
+  scenes: { police: [1.7, 1.3], arrival: 2.8, delay: 0.8, patience: 6, hold: 0.5, carRange: 60, footRange: 40, carWait: 7 }, // seconds and metres
   bodies: { life: 30 },
   day: { length: 1440, start: 10, waves: 16, perf: 19.9 }, // a day lasts 1440 s; the rest are hours on the clock
   barrel: { back: 120 }, // seconds until a used one is replaced, out of sight

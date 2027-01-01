@@ -238,7 +238,7 @@ export class Law {
 
   // ---- Drawing -------------------------------------------------------------
   render(alpha, dt, out, visible) {
-    const t = this.g.clock * 7;
+    const t = (this.g.clock + (this.g.scenes.active ? this.g.scenes.age : 0)) * 7;
     if (this.stars) for (const v of this.g.vehicles) if (v.unit && !v.wreck && v.driver !== "player" && visible(v.view)) {
       const y = v.k.h / 2 + (v.type === "van" ? 1.7 : 0.92);
       for (const k of [-1, 1]) if (Math.floor(t + (k > 0 ? 0 : 1)) % 2) out.glow.add(m.compose(a.set(k * 0.36, y, 0.25).applyQuaternion(v.viewRot).add(v.view), v.viewRot, s.set(0.5, 0.2, 0.34)), k > 0 ? RED : BLUE);

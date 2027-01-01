@@ -53,6 +53,24 @@ export class Menu {
     clear.hidden = !g.hud.map.goal;
     const draw = fullMap(g, c, () => { clear.hidden = false; });
   }
+  /** A shop's counter. Anything that can't be bought says why. */
+  shop(id) {
+    const g = this.g, c = this.screen("shop", S.shop.titles[id]), cash = el("p", "sub", "", c), note = el("p", "note", "", c), list = el("ul", "goods", undefined, c);
+    note.setAttribute("role", "status");
+    const draw = (again) => {
+      cash.textContent = S.shop.cash(g.shops.cash); list.replaceChildren();
+      for (const o of g.shops.stock(id)) {
+        const li = el("li", "", undefined, list), text = el("div", "", undefined, li); el("b", "", o.name, text);
+        if (o.colors) { const sw = el("span", "swatch", undefined, text); for (const k of o.colors) el("i", "", undefined, sw).style.background = k; }
+        if (o.no) el("span", "why", o.no, text);
+        const b = this.button(li, o.own ? S.shop.wear : S.shop.buy(o.price), () => { if (g.shops.buy(id, o.key)) { note.textContent = S.shop.bought(o.name); draw(o.key); } });
+        b.disabled = !!o.no; b.setAttribute("aria-label", `${o.name}. ${b.textContent}`);
+        if (again === o.key && !g.input.touch) (b.disabled ? leave : b).focus({ preventScroll: true });
+      }
+    };
+    const row = el("div", "row", undefined, c), leave = this.button(row, S.shop.leave, () => g.resume(), "first");
+    draw();
+  }
   down(wave, cash) {
     const c = this.screen("down", S.down);
     if (this.g.kind === "waves") el("p", "sub", S.downBody(wave, cash), c);
@@ -118,7 +136,7 @@ export class Menu {
       const i = line("full", el("input")), touch = this.g.input.touch; i.type = "checkbox"; i.checked = touch ? settings.full : fullscreen.on;
       i.addEventListener("change", () => { if (touch) { settings.full = i.checked; changed(); } if (i.checked) this.g.fill(); else fullscreen.leave(); });
     }
-    slide("sens", 0.3, 2.5); slide("volume", 0, 1); tick("invert"); tick("assist"); tick("shake"); tick("fps");
+    slide("sens", 0.3, 2.5); slide("volume", 0, 1); tick("invert"); tick("assist"); tick("shake"); tick("scenes"); tick("fps");
     if (this.g.input.touch) { slide("size", 0.8, 1.4); tick("mirror"); }
   }
 }

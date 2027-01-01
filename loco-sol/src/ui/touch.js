@@ -33,8 +33,8 @@ export class Touch {
   /** The one button whose job depends on what's nearby. */
   context(what) {
     const b = this.buttons.melee;
-    b.textContent = { takedown: S.takedown, enter: S.getIn, free: S.law.breakFree }[what] || S.punch;
-    b.dataset.a = what === "enter" || what === "free" ? "use" : "melee";
+    b.textContent = { takedown: S.takedown, enter: S.getIn, shop: S.shop.enter, free: S.law.breakFree }[what] || S.punch;
+    b.dataset.a = what === "enter" || what === "shop" || what === "free" ? "use" : "melee";
     b.classList.toggle("hot", !!what);
   }
   driving(on, fast, flip) {

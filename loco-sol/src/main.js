@@ -27,6 +27,8 @@ import { Traffic } from "./vehicles/traffic.js";
 import { taperGeometry, wheelGeometry, PAINTS } from "./vehicles/models.js";
 import { Quality } from "./core/quality.js";
 import { PerfTest } from "./ui/perf.js";
+import { Scenes } from "./ui/scene.js";
+import { Shops } from "./world/shops.js";
 import { Hud } from "./ui/hud.js";
 import { Touch } from "./ui/touch.js";
 import { Menu } from "./ui/menu.js";
@@ -85,9 +87,11 @@ class Game {
     this.crowd = new Crowd(this);
     this.traffic = new Traffic(this);
     this.law = new Law(this);
+    this.shops = new Shops(this);
     this.quality = new Quality(this);
     this.touch = new Touch(this, root);
     this.hud = new Hud(this, root);
+    this.scenes = new Scenes(this, root);
     this.menu = new Menu(this, root);
     this.rotate = document.createElement("div"); this.rotate.className = "rotate"; this.rotate.textContent = S.rotate; root.append(this.rotate);
     if (fullscreen.able) { // also turns the picture, for phones with rotation locked
@@ -156,7 +160,7 @@ class Game {
   // ---- Starting, pausing, stopping ----------------------------------------
   start(kind, minutes = 1) {
     sound.start();
-    this.perf?.stop(); this.perf = null;
+    this.perf?.stop(); this.perf = null; this.scenes.stop();
     this.kind = kind; this.streets = kind === "drive" || kind === "perf"; this.mine = null; this.wave = 0; this.waveRest = 0.6; this.pocket = 0; this.overT = 0;
     this.law.reset(); this.law.on = this.streets;
     for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
@@ -166,7 +170,7 @@ class Game {
     this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = this.sandbox ? T.rewind.max : T.rewind.start;
     this.combo.reset(); this.combo.cash = 0; this.combo.best = 0;
     this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
-    this.player.reset(); this.weapons.reset(); this.cam.reset(TOWN.start.yaw); this.barrels.reset(); this.dust = 0;
+    this.player.reset(); this.weapons.reset(); this.shops.reset(); if (kind === "drive") this.pocket = T.shops.start; this.cam.reset(TOWN.start.yaw); this.barrels.reset(); this.dust = 0;
     this.day.fix(null); this.day.hour = kind === "waves" ? T.day.waves : T.day.start; this.day.fix(kind === "perf" ? T.day.perf : kind === "practice" ? T.day.start : null);
     this.cam.update(0);
     if (kind !== "perf") for (const [type, x, z, n] of [["sedan", -7.5, 11, 0], ["bike", 3.5, 11.5, 1], ["pickup", -11, 9.5, 3]]) this.traffic.add(type, { x, z, yaw: Math.PI }, PAINTS[n]).keep = true;
@@ -217,8 +221,11 @@ class Game {
   }
   /** The whole town, from play or from the pause menu. */
   openMap() { if (this.mode === "play") this.pause(); if (this.mode === "paused") this.menu.map(); }
+  /** At the counter. The world waits. */
+  openShop(id) { this.pause(); if (this.mode === "paused") this.menu.shop(id); }
   /** After being arrested or going down in town: cash gone, stars gone, and back on the street. */
   wake() {
+    this.scenes.stop();
     const p = this.player, at = TOWN.places.find((q) => q.id === (p.busted ? "sheriff" : "clinic")).door;
     this.law.clear(); for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
     for (const b of this.bodies) this.physics.removeBody(b.body);
@@ -228,7 +235,7 @@ class Game {
     this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = T.rewind.start;
     this.traffic.manage(true); this.crowd.manage(true); this.law.manage(true); this.hud.reset(); this.resume();
   }
-  toTitle(note) { this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); sound.siren(0); sound.rotor(0); this.menu.title(note); }
+  toTitle(note) { this.scenes.stop(); this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); sound.siren(0); sound.rotor(0); this.menu.title(note); }
   perfDone(report) { this.perf = null; this.mode = "title"; this.input.clear(); this.root.classList.remove("playing"); sound.stop(); this.report = report; this.menu.report(report); }
   over() {
     this.mode = "over"; this.input.clear(); this.touch.clear(); this.root.classList.remove("playing");
@@ -250,6 +257,7 @@ class Game {
       if (this.kind === "perf" && e.code !== "Escape") return;
       if (e.code === "Escape") { this.escAt = performance.now(); return this.pause(); }
       if (e.code === "KeyM") { this.escAt = performance.now(); return this.openMap(); }
+      if (this.scenes.active && ["Space", "Enter", "KeyE"].includes(e.code)) { e.preventDefault(); if (!e.repeat) this.scenes.skip(); return; }
       const a = BINDINGS[e.code];
       if (!a) return;
       e.preventDefault();
@@ -328,6 +336,7 @@ class Game {
   advance(real) {
     const I = this.input;
     I.now += real;
+    if (this.scenes.active) { const still = this.scenes.frozen; this.scenes.tick(real); if (still) return; }
     if (this.rewind.active) return this.rewind.tick(real);
     if (I.take("rewind") && this.rewind.begin()) return;
     const k = this.weapons.assist(real);
@@ -344,6 +353,7 @@ class Game {
   step(dt) {
     this.clock += dt; this.alarmed -= dt; this.day.step(dt);
     this.perf?.step(dt);
+    this.shops.step();
     this.player.step(dt);
     this.weapons.step(dt);
     for (const t of this.thugs) if (!t.dead) t.step(dt);
@@ -362,6 +372,7 @@ class Game {
     this.edge(dt);
     this.collect(dt);
     this.waves(dt);
+    this.scenes.watch(dt);
     this.rewind.step(dt);
   }
 
@@ -484,12 +495,12 @@ class Game {
 
   // ---- Drawing ------------------------------------------------------------
   render(real) {
-    const back = this.rewind.active, dt = back ? real : real * this.slow.scale, a = this.alpha;
+    const back = this.rewind.active, scene = this.scenes, dt = scene.frozen ? 0 : back ? real : real * this.slow.scale, a = this.alpha;
     sound.rate = 0.55 + 0.45 * this.slow.scale;
     for (const c of this.vehicles) c.interpolate(a);
     this.player.render(a, dt);
     for (const t of this.thugs) t.render(a, dt);
-    this.cam.update(real);
+    scene.active ? scene.camera() : this.cam.update(real);
 
     for (const b of [this.people, this.glow, this.taper, this.wheels]) b.begin();
     const out = { boxes: this.people, taper: this.taper, wheels: this.wheels }, eye = this.cam.pos, look = this.cam.dir, far = this.quality.now.view + 5;
@@ -502,8 +513,8 @@ class Game {
     }
     this.barrels.render(this.wheels, visible);
     this.law.render(a, back ? -dt * T.rewind.speed : dt, { boxes: this.people, glow: this.glow }, visible);
-    this.crowd.render(a, dt, this.people, visible);
-    if (!this.cam.hidesPlayer || this.player.car || this.mode === "title") this.player.fig.draw(this.people);
+    this.crowd.render(a, dt, this.people, visible); this.shops.render(a, dt, this.people, visible);
+    if (scene.active || !this.cam.hidesPlayer || this.player.car || this.mode === "title") this.player.fig.draw(this.people);
     for (const t of this.thugs) if (visible(t.view)) t.fig.draw(this.people);
     for (const b of this.bodies) {
       b.fig.pose(b.t < 0.9 ? POSES.flail(b.t) : POSES.limp, 12, dt);
@@ -529,8 +540,9 @@ class Game {
       }
       this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
     } else {
-      this.sun.target.position.copy(this.player.view);
-      this.sun.position.copy(this.player.view).addScaledVector(this.day.dir, 46);
+      const mid = scene.active ? scene.focus : this.player.view;
+      this.sun.target.position.copy(mid);
+      this.sun.position.copy(mid).addScaledVector(this.day.dir, 46);
     }
     this.day.render(real);
     const car = this.player.car;

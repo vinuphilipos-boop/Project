@@ -152,8 +152,9 @@ export class Hud {
 
     // One prompt at a time: what the action key would do here
     const e = p.finishable(), near = e ? null : p.nearCar();
-    this.set("near", p.state === "held" ? "free" : e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
-    const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
+    const till = !e && g.shops.near;
+    this.set("near", p.state === "held" ? "free" : till ? "shop" : e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
+    const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : till ? ["E", S.shop.enter, v.set(till.keeper.x, 2.2, till.keeper.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
       : car?.burn > 0 ? ["E", S.getOut, car.view.clone()] : car?.canRight ? ["Space", S.flip, car.view.clone()] : null;
     if (tip && !g.input.touch && this.place(this.tip, tip[2])) this.set("tip", tip[1], () => { this.tip.replaceChildren(el("kbd", "", tip[0]), ` ${tip[1]}`); });
     else this.tip.style.display = "none";

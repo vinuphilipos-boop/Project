@@ -82,7 +82,7 @@ house(-64, -62, 14, 10, 6, C.pink); house(-76, -77, 14, 12, 5, C.cream); house(-
 bridge(-57, -62, -35, -62, 6);
 house(-29.5, -62, 11, 10, 6, C.clay); house(-15.5, -64, 11, 14, 5, C.cream);
 room(1, -65, 16, 16, 5.5, C.pink, [["s", 0, 2.6, 2.7], ["n", -4.5, 1.6, 2.4], ["e", 3.5, 1.6, 2.4]]); // the family cantina
-house(17, -62, 10, 10, 6.5, C.teal); house(30, -62, 10, 10, 6, C.wall);
+house(17, -62, 10, 10, 6.5, C.teal); 
 house(-29, -78, 12, 10, 7, C.sand); house(-14, -79, 10, 8, 6, C.brick); house(1, -80, 9, 6, 4, C.clay); house(16, -78, 10, 10, 8.5, C.pink); house(29, -78, 12, 10, 7, C.cream);
 bridge(35, -62, 57, -62, 6);
 house(62, -62, 10, 10, 6, C.cream); house(76.5, -62, 13, 10, 5, C.brick); stairs(70.2, -68.05, 1, 0, 12, { landing: 1 });
@@ -111,7 +111,7 @@ crate(7.5, -124, 3); crate(-22.7, -125.5, 3); crate(-4, -131.2, 6); crate(-20.4,
 house(57.5 + 8, -112, 15, 13, 5, C.sand); house(86, -113, 14, 14, 7, C.pink); house(70, -130, 16, 12, 4, C.cream); house(-64, -112, 13, 13, 5.5, C.brick); house(-82, -113, 14, 15, 4, C.wall); house(-70, -130, 18, 10, 6, C.teal);
 
 // ---- West side: shops, sheriff and clinic ----------------------------------
-house(-64, -28, 14, 13, 5.5, C.cream); house(-77.5, -28, 11, 13, 7, C.teal); house(-63, -9, 12, 15, 4, C.pink); house(-77, -10, 12, 13, 6.5, C.wall);
+house(-64, -28, 14, 13, 5.5, C.cream); house(-77.5, -28, 11, 13, 7, C.teal); house(-77, -10, 12, 13, 6.5, C.wall);
 house(-64, 11, 14, 13, 6, C.brick); house(-77.5, 10, 11, 14, 4.5, C.cream); house(-63, 28, 12, 13, 7.5, C.sand); house(-77, 28, 12, 13, 5, C.pink);
 house(-112, -22, 14, 18, 6, C.sand); look(-104.9, -22, 0.15, 6, 1.1, C.gold, { y: 3.6 }); house(-130, -22, 12, 14, 4, C.clay);           // sheriff's office
 house(-112, 18, 14, 16, 5, C.white); look(-104.9, 18, 0.15, 2.4, 0.8, C.red, { y: 3.4 }); look(-104.9, 18, 0.15, 0.8, 2.4, C.red, { y: 2.6 }); house(-130, 20, 12, 12, 4.5, C.cream); // clinic
@@ -120,7 +120,23 @@ house(-112, 18, 14, 16, 5, C.white); look(-104.9, 18, 0.15, 2.4, 0.8, C.red, { y
 bridge(-21, 36, -21, 57, 5.5);
 house(-21, 62, 12, 10, 5.5, C.pink); house(-21, 77, 12, 12, 4.5, C.cream); stairs(-28.05, 83, 0, -1, 11, { landing: 1 });
 house(-8.7, 62, 8.6, 10, 4, C.teal); house(-8.7, 77, 8.6, 12, 7, C.brick); house(11, 63, 12, 12, 6, C.sand); house(11, 78, 12, 10, 4.5, C.pink); house(27, 63, 14, 12, 7.5, C.cream); house(27, 78, 14, 10, 5, C.clay);
-house(-63, 64, 12, 14, 6, C.clay); house(-77, 63, 12, 12, 4, C.cream); house(-64, 78, 14, 10, 5, C.teal); house(-78, 77, 10, 12, 7, C.pink);
+house(-77, 63, 12, 12, 4, C.cream); house(-64, 78, 14, 10, 5, C.teal); house(-78, 77, 10, 12, 7, C.pink);
+// ---- The shops: a counter across the room, and a back way out ---------------
+room(-63, -9, 12, 15, 4, C.pink, [["e", 0, 2.4, 2.7], ["n", 3.5, 1.6, 2.4]]); // guns
+add(-66, -9, 0.9, 8, 1.1, C.dark, { plain: true }); look(-68.5, -9, 0.3, 8, 2.6, C.crate);
+for (let i = 0; i < 6; i++) { look(-68.25, -12 + i * 1.2, 0.1, 0.9, 0.12, "#2b2b30", { y: 1.9 }); look(-68.25, -12.3 + i * 1.2, 0.12, 0.3, 0.2, "#6b4630", { y: 1.82 }); }
+for (const x of [-62.5, -60.5]) { add(x, -3, 1.4, 1, 0.9, C.crate, { plain: true }); look(x, -3, 1, 0.6, 0.25, C.red, { y: 0.9 }); }
+room(30, -62, 10, 10, 6, C.wall, [["s", 0, 2.4, 2.7], ["n", 3.5, 1.6, 2.4]]); // food
+add(28.4, -64, 6, 0.9, 1.1, C.teal, { plain: true }); look(28.4, -66.5, 6, 0.3, 2.2, C.crate);
+for (let i = 0; i < 6; i++) look(26 + i, -66.25, 0.4, 0.3, 0.4, [C.gold, C.red, C.green][i % 3], { y: 1.3 + (i % 2) * 0.55 });
+add(26.6, -59.3, 1.3, 1.3, 0.8, C.crate, { plain: true }); look(28, -64, 0.9, 0.5, 0.18, C.gold, { y: 1.1 });
+room(-63, 64, 12, 14, 6, C.clay, [["n", 0, 2.4, 2.7], ["e", 3.5, 1.6, 2.4]]); // outfits
+add(-65.4, 67, 6, 0.9, 1.1, C.crate, { plain: true }); look(-65.4, 70.5, 6, 0.3, 2.4, C.dark);
+for (let i = 0; i < 7; i++) look(-67.9 + i * 0.85, 70.25, 0.55, 0.2, 0.95, [C.red, C.teal, C.gold, C.white][i % 4], { y: 1.2 });
+add(-67.9, 61, 0.7, 3, 1.5, C.teal, { plain: true }); look(-67.9, 61, 0.9, 3.2, 0.1, C.dark, { y: 1.5 });
+for (const [x, z, y] of [[-62, -9, 3.1], [30, -61, 4.9], [-63, 62, 4.9]]) lamp(x, z, y, true);
+look(-56.9, -9, 0.15, 5, 0.8, C.gold, { y: 2.95 }); look(30, -56.93, 5, 0.15, 0.3, C.red, { y: 2.75 }); look(-63, 56.9, 5, 0.15, 0.9, C.teal, { y: 3.1 }); // signs
+for (const k of [-1, 1]) GLASS.push({ x: -56.96, z: -9 + k * 4.6, w: 0.08, d: 1.6, h: 1.2, y: 1.2 }, { x: 30 + k * 3.3, z: -56.96, w: 1.6, d: 0.08, h: 1.2, y: 1.2 }, { x: -63 + k * 4, z: 56.96, w: 1.6, d: 0.08, h: 1.2, y: 1.2 });
 // Gas station on the highway
 for (const x of [-7, 7]) for (const z of [117, 125]) add(x, z, 0.6, 0.6, 4.6, C.white, { plain: true });
 add(0, 121, 18, 12, 0.5, C.red, { y: 4.6, plain: true }); house(21, 121, 12, 12, 4, C.white);
@@ -154,10 +170,10 @@ export const TOWN = {
   boxes: B, looks: LOOKS, glass: GLASS, cover: COVER, lamps: LAMPS, barrels: BARRELS,
   start: { x: 0, z: 9.5, yaw: 0 },
   spawns: [[-34, -34], [10, -34], [37, -24], [35, -8], [35, 24], [18, 35], [-8, 35], [-35, 35], [-35, 7], [-35, -14], [-10, -12], [8, -18]],
-  // Marked on the map. Shops open in stage 6. door: kept clear of parked cars
+  // Marked on the map. door: kept clear of parked cars. till: where to stand to buy
   places: [
     { id: "cantina", x: 1, z: -65, door: { x: 1, z: -55 } }, { id: "safehouse", x: 27.5, z: -123, door: { x: 27.5, z: -117.5 } }, { id: "warehouse", x: 70, z: -15, door: { x: 56, z: -15 } },
-    { id: "guns", x: -63, z: -9, shop: true, door: { x: -55, z: -9 } }, { id: "food", x: 30, z: -62, shop: true, below: true, door: { x: 30, z: -55 } }, { id: "clothes", x: -63, z: 64, shop: true, door: { x: -63, z: 55 } },
+    { id: "guns", x: -63, z: -9, shop: true, door: { x: -55, z: -9 }, till: { x: -64.9, z: -9 }, keeper: { x: -67.3, z: -9, yaw: -Math.PI / 2 } }, { id: "food", x: 30, z: -62, shop: true, below: true, door: { x: 30, z: -55 }, till: { x: 29, z: -62.9 }, keeper: { x: 29, z: -65.3, yaw: Math.PI } }, { id: "clothes", x: -63, z: 64, shop: true, door: { x: -63, z: 55 }, till: { x: -64, z: 65.9 }, keeper: { x: -64, z: 68.4, yaw: 0 } },
     { id: "clinic", x: -112, z: 18, door: { x: -103, z: 18 } }, { id: "sheriff", x: -112, z: -22, door: { x: -103, z: -22 } }, { id: "gas", x: 0, z: 121, door: { x: 0, z: 111 } }, { id: "church", x: 21, z: -30, below: true },
   ],
   // Footpaths up the hillside, besides the pavements in roads.js

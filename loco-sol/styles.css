@@ -119,6 +119,13 @@ button, select, input { font: inherit; }
 .is-touch.mirror .map { left: auto; right: calc(14px + var(--r)); top: calc(66px + var(--t)); } .is-touch.mirror .bars { left: calc(16px + var(--l)); width: 150px; }
 .is-touch.mirror :is(.combo, .moves) { left: auto; right: calc(16px + var(--r)); top: calc(66px + var(--t)); text-align: right; } .is-touch.mirror:not(.nomap) .combo { right: calc(112px + var(--r)); } .is-touch.mirror .timer { margin-left: auto; } .is-touch.mirror .act { justify-content: flex-end; } .is-touch.mirror .fps { left: auto; right: calc(16px + var(--r)); }
 
+/* ---- Cutscenes ---- */
+#game.scene :is(.hud, .touch, .hurt, .slowfx) { visibility: hidden; }
+.scene-view { position: absolute; inset: 0; cursor: pointer; font-family: var(--display); text-shadow: 0 2px 0 rgba(42, 18, 11, .65); }
+.scene-view::before, .scene-view::after { content: ""; position: absolute; left: 0; right: 0; height: 12%; background: #1a0b07; animation: bars .25s ease-out; } .scene-view::before { top: 0; } .scene-view::after { bottom: 0; } @keyframes bars { from { height: 0; } }
+.caption { position: absolute; left: calc(5% + var(--l)); bottom: calc(12% + 14px); max-width: 80%; display: grid; } .caption b { font: 400 clamp(36px, 11vh, 84px)/1 var(--display); color: var(--gold); text-transform: uppercase; } .caption span { font-size: clamp(20px, 4.6vh, 32px); line-height: 1.15; }
+.skip { position: absolute; z-index: 1; right: calc(5% + var(--r)); bottom: calc(3% + var(--b) / 2); font-size: 18px; }
+
 /* ---- Menus ---- */
 .menu { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; display: grid; align-content: safe center; padding: calc(20px + var(--t)) calc(24px + var(--r)) calc(20px + var(--b)) calc(max(24px, 7vw) + var(--l)); background: linear-gradient(90deg, rgba(122, 34, 20, .95) 0, rgba(122, 34, 20, .88) min(520px, 70%), rgba(122, 34, 20, 0) min(900px, 130%)); }
 .card { width: min(470px, 100%); display: grid; gap: 12px; }
@@ -130,6 +137,8 @@ button, select, input { font: inherit; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .help { margin: 4px 0 0; display: grid; gap: 3px; font-size: 15px; } .help div { display: grid; grid-template-columns: 128px 1fr; gap: 12px; } .help dt { color: var(--gold); } .help dd { margin: 0; }
 .help.wide div { grid-template-columns: 1fr 60px; max-width: 340px; } .bad { color: var(--gold); } .numbers { margin: 0; padding: 10px 12px; background: rgba(42, 18, 11, .5); font: 13px/1.45 var(--text); white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
+.goods { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .goods li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; border-bottom: 1px solid rgba(255, 233, 191, .3); } .goods b { font: 400 23px/1.1 var(--display); } .goods .why { display: block; font-size: 15px; } .goods .go { flex: none; min-width: 128px; } .go:disabled { opacity: .45; cursor: default; background: var(--gold); transform: none; }
+.swatch { display: inline-flex; margin-left: 10px; } .swatch i { width: 16px; height: 16px; border: 1px solid var(--paper); }
 .settings summary { cursor: pointer; font: 22px/2 var(--display); } .settings label { display: grid; grid-template-columns: 1fr 190px; align-items: center; min-height: 40px; }
 .settings input { accent-color: var(--gold); justify-self: start; } .settings input[type=range] { width: 100%; } .settings input[type=checkbox] { width: 24px; height: 24px; } .settings select { padding: 6px; background: var(--paper); color: var(--ink); border: 0; }
 /* Phones are wide and short: buttons on the left, reading on the right */
@@ -142,9 +151,10 @@ button, select, input { font: inherit; }
 .is-touch .card:has(> :is(.help:not(.wide), .numbers)) > :is(.help:not(.wide), .numbers) { grid-column: 2; grid-row: 1 / span 5; }
 .is-touch .card:has(> .help) .row { display: grid; grid-template-columns: 1fr 1fr; } .is-touch .card:has(> .help) .go:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .is-touch .card:has(> .numbers) h1 { font-size: 27px; }
+.is-touch .goods { grid-template-columns: 1fr 1fr; gap: 2px 24px; } .is-touch .goods b { font-size: 18px; } .is-touch .goods .go { min-width: 92px; } .is-touch .goods .why { font-size: 13px; }
 .is-touch .numbers { font-size: 12px; overflow-wrap: anywhere; }
 .menu.bigmap-screen { background: rgba(122, 34, 20, .96); --m: min(calc(100vh - 32px - var(--t) - var(--b)), 62vw); }
 .menu.bigmap-screen .card { width: auto; max-width: 1200px; grid-template: auto auto auto 1fr / minmax(190px, 1fr) var(--m); column-gap: 26px; align-items: start; } .menu.bigmap-screen .card > * { grid-column: 1; min-width: 0; } .menu.bigmap-screen .card > .bigmap { grid-column: 2; grid-row: 1 / span 4; }
 .bigmap { width: var(--m) !important; height: var(--m) !important; cursor: crosshair; touch-action: manipulation; border: 3px solid var(--paper); } .is-touch .menu.bigmap-screen { padding-top: calc(14px + var(--t)); padding-bottom: calc(14px + var(--b)); }
 .rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .rotate .go { margin: 20px auto 0; } .sideways .rotate { display: grid; }
-@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } .stars.search i.on { animation: none; } #game.rewinding::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } .scene-view::before, .scene-view::after { animation: none; } .stars.search i.on { animation: none; } #game.rewinding::after { animation: none; } }

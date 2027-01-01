@@ -124,7 +124,7 @@ export class Vehicle {
     if (blow > D.hurtAt) p.hurt((blow - D.hurtAt) * D.hurt, null, true);
   }
   damage(n, byPlayer = false) {
-    if (this.wreck || n <= 0) return;
+    if (this.wreck || n <= 0 || this.driver === "player" && this.g.scenes.active) return;
     if (byPlayer) { this.credit = Math.max(this.credit, D.credit); if (this.police && this.driver && this.driver !== "player") this.g.law.crime("assault", this.pos, this.driver); }
     this.health = Math.max(0, this.health - n / this.k.armour);
     if (!this.health && this.burn < 0) { this.burn = D.burn; this.g.on.fire(this); }

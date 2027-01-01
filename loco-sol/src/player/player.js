@@ -35,6 +35,8 @@ export class Player {
     this.teleport(s.x, 0.02, s.z);
     this.safe.copy(this.pos);
   }
+  /** Other clothes. Nothing given: the red shirt. */
+  wear(look) { this.fig = new Figure({ ...LOOK, ...look }); }
   get dead() { return this.state === "dead"; }
   get height() { return this.low ? P.lowHeight : P.height; }
   /** Busy states can't shoot, reload or punch. */
@@ -92,7 +94,7 @@ export class Player {
   }
 
   hurt(amount, from, fatal = false) {
-    if (this.dead || this.grace > 0 || (!fatal && this.invuln > 0)) return;
+    if (this.dead || this.g.scenes?.active || this.grace > 0 || (!fatal && this.invuln > 0)) return;
     this.health -= amount; this.sinceHurt = 0;
     this.g.on.hurt(amount, from);
     if (this.health <= 0) this.die(from);
@@ -140,7 +142,9 @@ export class Player {
     this.vel.y = stick ? -2 : Math.max(-40, this.vel.y - gravity * dt);
     const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
     const r = this.g.physics.slide(this.col, want, { ground: stick, mask: this.leapt ? STATIC | POST : STATIC | POST | VEHICLE });
-    this.pos.x += r.x; this.pos.y += r.y; this.pos.z += r.z;
+    const up = stick && Math.hypot(want.x, want.z) > 0.005 && Math.hypot(r.x, r.z) < Math.hypot(want.x, want.z) * 0.3 && r.y < 0.05 && this.g.physics.stepUp(this.pos, want.x, want.z, P.radius, this.height);
+    if (up) { this.pos.copy(up); r.normals = []; r.grounded = true; }
+    else { this.pos.x += r.x; this.pos.y += r.y; this.pos.z += r.z; }
     if (this.vel.y <= 0) { // squeezed into a corner the engine can let feet sink: put them back on the floor
       const f = this.g.physics.ray({ x: this.pos.x, y: this.pos.y + 0.45, z: this.pos.z }, { x: 0, y: -1, z: 0 }, 0.44);
       if (f && f.normal.y > 0.7) { this.pos.y += 0.46 - f.t; r.grounded = true; }

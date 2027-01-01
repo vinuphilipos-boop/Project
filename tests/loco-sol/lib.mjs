@@ -39,7 +39,7 @@ export async function open({ phone = false, query = "seed=7", storage } = {}) {
   // Drive the game by hand: no drawing, exact time
   await page.evaluate(() => {
     const g = window.g = __loco.game;
-    window.T = __loco.T;
+    window.T = __loco.T; __loco.settings.scenes = false; // cutscenes only where a check asks for them
     window.begin = (practice = true) => {
       g.manual = true; g.freeMouse = true; g.mode = "title"; g.quality.use("desktop"); g.start(practice ? "practice" : "waves"); g.traffic.clear(); g.waveRest = practice ? 1e9 : 0; g.cam.reset(0); adv(0.1);
     };

@@ -1,6 +1,6 @@
 const KEY = "loco-sol-settings";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const DEFAULTS = { difficulty: "normal", sens: 1, volume: 0.7, invert: false, assist: true, shake: !reduced, size: 1, mirror: false, quality: "auto", detected: "", fps: false, full: true };
+const DEFAULTS = { difficulty: "normal", sens: 1, volume: 0.7, invert: false, assist: true, shake: !reduced, size: 1, mirror: false, quality: "auto", detected: "", fps: false, scenes: true, full: true };
 const LIMITS = { sens: [0.3, 2.5], volume: [0, 1], size: [0.8, 1.4] };
 
 export const settings = { ...DEFAULTS };

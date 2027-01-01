@@ -18,12 +18,14 @@ export class Input {
     this.lookY = 0;
     this.touch = matchMedia("(pointer: coarse)").matches;
     this.now = 0;
+    this.muted = false; // during a cutscene: what is held still counts afterwards
   }
   press(a) { this.held.add(a); this.pressed.set(a, this.now); }
   release(a) { this.held.delete(a); }
-  is(a) { return this.held.has(a); }
+  is(a) { return !this.muted && this.held.has(a); }
   /** True once per press, if it happened within the buffer. */
   take(a) {
+    if (this.muted) return false;
     const t = this.pressed.get(a);
     if (t === undefined) return false;
     this.pressed.delete(a);
@@ -37,11 +39,12 @@ export class Input {
   }
   /** Right/forward, length 0..1 */
   move() {
+    if (this.muted) return { x: 0, y: 0 };
     let x = (this.is("right") ? 1 : 0) - (this.is("left") ? 1 : 0) + this.stick.x;
     let y = (this.is("up") ? 1 : 0) - (this.is("down") ? 1 : 0) + this.stick.y;
     const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
     return { x, y };
   }
-  sprint() { return this.is("sprint") || this.stick.sprint; }
+  sprint() { return this.is("sprint") || !this.muted && this.stick.sprint; }
 }

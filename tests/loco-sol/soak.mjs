@@ -8,7 +8,7 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
   if (mode !== "waves") acts.push("use", "use", "use");
   acts.push("rewind"); let rewinds = 0;
   const go = () => { if (mode === "waves") return begin(false); begin(); g.start("drive"); adv(0.1); };
-  let beat = 0;
+  let beat = 0, trip = 5; __loco.settings.scenes = mode !== "waves";
   const states = {}, bad = []; let kills = 0, best = 0, fastest = 0, deaths = 0, secs = 0;
   go();
   const fin = g.rewind.finish; g.rewind.finish = function () { rewinds++; fin.call(this); };
@@ -17,6 +17,7 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
     if (g.mode !== "play") { deaths++; go(); }
     g.rewind.tokens = 3;
     if (mode === "law" && secs > beat) { beat = secs + 12; g.law.raise(1 + Math.floor(rnd() * 5), g.player.pos, true); } // always in trouble
+    if (mode !== "waves" && secs > trip) { trip = secs + 20; g.scenes.arrived({ x: g.player.pos.x, z: g.player.pos.z }); }
     if (mode === "law" && rnd() < 0.5) g.player.health = 100;
     const a = acts[Math.floor(rnd() * acts.length)];
     if (g.player.car && ["use", "dive", "down"].includes(a) && rnd() < 0.93) { /* stay in and keep going */ } else if (rnd() < 0.55) g.input.press(a); else g.input.release(a);

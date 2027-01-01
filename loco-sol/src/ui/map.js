@@ -69,7 +69,7 @@ export class MiniMap {
   update(real) {
     const g = this.g, p = g.player, goal = this.goal;
     if (goal) {
-      if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 9) { this.set(null); g.hud.message(S.map.arrived); }
+      if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 9) { this.set(null); g.scenes.arrived(goal); }
       else if ((this.routeT -= real) <= 0) { this.routeT = 1; this.find(); }
     }
     if ((this.wait -= real) > 0) return;
@@ -115,7 +115,8 @@ export function fullMap(g, box, changed) {
   };
   cv.addEventListener("click", (e) => {
     const b = cv.getBoundingClientRect(), lim = (n) => Math.max(-EDGE + 4, Math.min(EDGE - 4, n * 2 * SIZE - SIZE));
-    g.hud.map.set({ x: lim((e.clientX - b.left) / b.width), z: lim((e.clientY - b.top) / b.height) }); draw(); changed();
+    const at = { x: lim((e.clientX - b.left) / b.width), z: lim((e.clientY - b.top) / b.height) }, far = (q) => Math.hypot(q.x - at.x, q.z - at.z), q = TOWN.places.reduce((m, o) => (far(o) < far(m) ? o : m));
+    g.hud.map.set(far(q) < 11 ? { ...(q.door || at), id: q.id } : at); draw(); changed(); // a place means its door
   });
   draw();
   return draw;

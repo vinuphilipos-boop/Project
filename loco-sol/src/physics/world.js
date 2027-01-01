@@ -42,6 +42,14 @@ export class Physics {
   setHeight(c, radius, height) { c.setHalfHeight(Math.max(0.01, height / 2 - radius)); }
   remove(c) { this.data.delete(c.handle); this.world.removeCollider(c, false); }
 
+  /** Where a step lets someone up, when the engine's own stepping stalls against its edge. Null if it isn't a step. */
+  stepUp(pos, x, z, radius, height) {
+    const l = Math.hypot(x, z); if (l < 1e-5) return null;
+    const ux = x / l, uz = z / l, h = this.ray({ x: pos.x + ux * (radius + 0.1), y: pos.y + 0.5, z: pos.z + uz * (radius + 0.1) }, { x: 0, y: -1, z: 0 }, 0.48);
+    if (!h || h.normal.y < 0.9 || h.t < 0.06) return null;
+    const at = { x: pos.x + ux * 0.08, y: pos.y + 0.52 - h.t, z: pos.z + uz * 0.08 };
+    return this.fits({ x: at.x, y: at.y + 0.02, z: at.z }, radius - 0.02, height - 0.04) ? at : null;
+  }
   /** Slides a character through the world. Returns the real movement and what blocked it. */
   slide(c, d, { ground = false, mask = STATIC | POST } = {}) {
     const k = this.controller;

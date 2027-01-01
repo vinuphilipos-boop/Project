@@ -31,6 +31,8 @@ const SOUTH = [[-14, -100], [-14, -82], [-14, -76], [-14, -70], [-11.2, -60], [-
 r = await run((P) => runner(-14, 6.05, -108, P), SOUTH);
 check("and north to south, from the hillside over the plaza", r.reached === r.of && r.low > 3.3 && r.hp === 100, r);
 r = await run(() => { const o = []; for (const [n, a, b] of [["west to east", [-103, -40], [103, 40]], ["north to south", [3, -106], [3, 106]], ["plaza to safehouse", [0, 9.5], [27.5, -122]], ["street to cantina", [0, -50], [1, -64]], ["street to warehouse", [56, -15], [72, -20]]]) { const p = nav.findPath({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }); const q = runner(a[0], 0.02, a[1], p.map((c) => [c.x, c.z]), { jumps: false, secs: 90 }); if (q.reached !== q.of) o.push([n, q]); } return o; });
+const steps = await run(() => { const o = []; for (let x = -3.6; x <= -0.3; x += 0.3) { fresh(); at(x, 0.02, -106 - Math.abs(x % 0.7)); hold("up", "sprint"); adv(3); free(); if (g.player.pos.y < 2.9) o.push([x, g.player.pos.y]); } return o; });
+check("steps never stop you dead, wherever you start", !steps.length, steps);
 check("every area and all three interiors can be walked to, steps included", !r.length, r);
 r = await run(() => { const o = []; for (const p of roads.pavements) { const a = {}; for (let s = 0; s < p.length; s++) { p.at(s, a); if (!nav.walkable(a)) o.push([a.x, a.z]); } } return o; });
 check("no pavement or footpath is blocked", !r.length, r.slice(0, 5));

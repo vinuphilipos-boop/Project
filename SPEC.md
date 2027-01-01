@@ -183,6 +183,7 @@ About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data fil
 - **Enterable buildings** share the same space as the outside world. No loading screens.
 - **Edge of the world:** canyon walls and a dust storm. Entering the storm shows a warning, then turns the player around. Police and mission targets never path into it.
 - **Day and night:** a 24-minute day. Lamps and windows use emissive materials; only a few real lights exist at once. Missions can fix the time; it returns smoothly afterwards.
+- **Short cutscenes:** about 3 s when the police first arrive in a chase (the world stands still, so nothing is lost or cleared) and when the player reaches a placed marker (the town carries on unless enemies are near; the player can't be hurt). Skippable, and can be turned off in settings.
 - **Minimap:** player, objectives, shops, police, search area, and a road route to the chosen marker. A full map opens from pause, and a marker can be placed on it. When no road reaches the marker, the route ends at the nearest road.
 - **Collectibles:** 30 hidden "sun coins", mostly reached by stunts. Each pays $100, and every 10 gives an outfit. They are saved immediately and never respawn.
 - **Car radio:** 3 synthesized stations plus "off". Combat music takes over on foot and builds with the combo.
@@ -224,7 +225,7 @@ About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data fil
 - The player gets 1.5 s of invulnerability afterwards, so a rewind cannot lead straight into the same bullet.
 - Each rewind uses up the history it covers. A second one in a row can only go back to what remains.
 - Tokens never come back: the count afterwards is the lower of the present and recorded count, minus 1, and never below 0. A token earned inside the rewound period is therefore undone.
-- **History is cleared** by cutscenes, checkpoints, purchases, stashing, mission start or end, and loading. Rewind is unavailable until new history exists.
+- **History is cleared** by story cutscenes, checkpoints, purchases, stashing, mission start or end, and loading. Rewind is unavailable until new history exists.
 - Collectibles taken in the rewound period return to the world, and the save is corrected at once.
 
 ### When you die or are arrested without rewinding
@@ -264,6 +265,7 @@ Because mission deaths always cost the player's gear:
 
 **Upgrades:** health +25 (3 levels, $500 / $1,200 / $2,500), slow-mo +1 s (3 levels, same prices), melee damage +25% (2 levels, $600 / $1,500), a fourth rewind slot ($3,000).
 
+- **Built early, on request:** the gun shop (shotgun shells), the food shop and the tailor can be entered and bought from. Exploring starts with $100 until missions pay. Saving, other guns and the gym remain in stage 6.
 - Shopping pauses the world. Every purchase saves.
 - The game blocks buying what is owned, full or unaffordable, and says why. Buying ammo needs the gun, whether carried or stashed.
 - Buying a gun that is already stashed is allowed after a warning.

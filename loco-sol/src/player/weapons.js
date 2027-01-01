@@ -68,7 +68,7 @@ export class Weapons {
     }
     if (I.take("reload")) this.reload();
     const fire = I.take("fire") || I.is("fire");
-    if (!fire || p.dead) return;
+    if (!fire || p.dead || g.shops.near && !g.law.stars) return; // no guns out at the counter
     if (this.current === "fists") { if (p.state === "move" && !p.low) p.startMelee(); return; }
     if (!p.canShoot || this.wait > 0 || this.reloading > 0) return;
     if (!this.mag[this.current]) {
