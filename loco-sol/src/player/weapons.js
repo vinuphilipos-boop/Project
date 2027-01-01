@@ -121,7 +121,7 @@ export class Weapons {
   /** Enemies the player could mean, best first: near the middle of the view, close, and in sight. */
   candidates(cone) {
     const g = this.g, c = g.cam.pos, f = g.cam.dir, from = this.origin(eye), list = [];
-    for (const e of g.thugs) {
+    for (const e of g.targets()) {
       if (e.dead) continue;
       e.chest(a).sub(c);
       const d = a.length(), ang = Math.acos(clamp(a.dot(f) / d, -1, 1));
@@ -134,7 +134,7 @@ export class Weapons {
   /** At the wheel: the nearest enemy ahead or to the side. No manual aim. */
   fromCar() {
     const v = this.g.player.car, from = this.origin(eye), list = [];
-    for (const e of this.g.thugs) {
+    for (const e of this.g.targets()) {
       if (e.dead) continue;
       const x = e.pos.x - v.pos.x, z = e.pos.z - v.pos.z, d = Math.hypot(x, z);
       if (d > T.driving.range || Math.acos(clamp((x * v.fwd.x + z * v.fwd.z) / (d || 1), -1, 1)) > T.driving.arc || !this.visible(e, from)) continue;
@@ -181,7 +181,7 @@ export class Weapons {
       }
       return 1;
     }
-    for (const e of g.thugs) {
+    for (const e of g.targets()) {
       if (e.dead) continue;
       e.chest(a).sub(g.cam.pos);
       const d = a.length();

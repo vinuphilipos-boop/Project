@@ -96,7 +96,7 @@ export class Physics {
     const hull = this.world.createCollider(RAPIER.ColliderDesc.cuboid(k.w / 2, k.h / 2, k.l / 2).setDensity(0).setFriction(0.25).setRestitution(0.1).setCollisionGroups(hit), body);
     this.data.set(hull.handle, { kind: "vehicle", owner });
     if (!k.bike) {
-      const cab = this.world.createCollider(RAPIER.ColliderDesc.cuboid(k.w / 2 - 0.15, 0.3, k.l / 4).setTranslation(0, k.h / 2 + 0.3, 0.2).setDensity(0).setFriction(0.25).setCollisionGroups(hit), body);
+      const tall = k.cab || 0.6, cab = this.world.createCollider(RAPIER.ColliderDesc.cuboid(k.w / 2 - 0.15, tall / 2, k.cab ? k.l * 0.4 : k.l / 4).setTranslation(0, k.h / 2 + tall / 2, 0.2).setDensity(0).setFriction(0.25).setCollisionGroups(hit), body);
       this.data.set(cab.handle, { kind: "vehicle", owner });
     }
     const wheels = this.world.createVehicleController(body);

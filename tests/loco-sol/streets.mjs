@@ -23,7 +23,7 @@ r = await run(() => { street(); g.player.teleport(0, 0.02, 40); const d = g.traf
 check("gunfire panics only the traffic that can hear it", r);
 
 r = await run(() => {
-  street(); const d = g.traffic.drivers[0], c = d.car; c.setRail(false); c.place(0, 48.5, Math.PI / 2); g.player.teleport(0, 0.02, 50.4); g.player.grounded = true;
+  street(); const d = g.traffic.drivers.find((d) => !d.car.police), c = d.car; g.law.clear(); c.setRail(false); c.place(0, 48.5, Math.PI / 2); g.player.teleport(0, 0.02, 50.4); g.player.grounded = true;
   g.input.press("use"); adv(0.05); const st = g.player.state; adv(0.6); const out = g.crowd.list.find((c) => c.extra); return { st, mine: g.player.car === c, flee: out?.state, owned: !g.traffic.drivers.includes(d) || d.car.driver !== d };
 });
 check("taking an occupied car pulls the driver out, who runs", r.st === "enter" && r.mine && r.flee === "flee" && r.owned, r);
@@ -59,9 +59,9 @@ console.log("     most used:", JSON.stringify(Object.fromEntries(["desktop", "mi
 
 // The performance test runs by itself and reports
 r = await run(() => { begin(); g.quality.use("budget"); g.start("perf", 1); let far = 0, top = 0, n = 0; const a = g.player.pos.clone();
-  for (let i = 0; i < 64 * 30 && g.perf; i++) { const p = g.perf; g.advance(1 / 30); g.render(0); p.frame(1 / 30, { physics: 1, logic: 1, draw: 1 }); far = Math.max(far, g.player.pos.distanceTo(a)); n = Math.max(n, g.thugs.length); }
+  for (let i = 0; i < 64 * 30 && g.perf; i++) { const p = g.perf; g.advance(1 / 30); g.render(0); p.frame(1 / 30, { physics: 1, logic: 1, draw: 1 }); far = Math.max(far, g.player.pos.distanceTo(a)); n = Math.max(n, g.thugs.length + g.law.sirens.reduce((a, u) => a + u.crew, 0) + (g.law.heli ? 1 : 0)); }
   const rep = g.report; return { mode: g.mode, far, n, rep }; });
-check("the performance test drives itself, fills the scene and reports", r.mode === "title" && r.far > 60 && r.n === 10 && r.rep && Math.abs(r.rep.avg - 30) < 1 && r.rep.pass, r);
+check("the performance test drives itself, fills the scene and reports", r.mode === "title" && r.far > 60 && r.n >= 8 && r.n <= 11 && r.rep && Math.abs(r.rep.avg - 30) < 1 && r.rep.pass, r);
 check("its results are on screen to copy", await page.isVisible("text=Copy results"));
 await run(() => { g.start("perf", 1); g.pause(); });
 check("losing focus stops the test with an explanation", await page.isVisible("text=The performance test stopped"));

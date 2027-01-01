@@ -21,7 +21,7 @@ export class Crowd {
   make(pos) {
     const c = { fig: new Figure({ skin: pick(SKIN), shirt: pick(TOP), trim: pick(TOP), trousers: pick(LEGS), hair: pick(["#1d1512", "#4a3020", "#77706a"]), hat: rnd() < 0.3 ? pick(["#d8c08a", "#6b4a34"]) : null, boots: "#33241c" }),
       pos: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), prev: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), view: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z),
-      yaw: 0, viewYaw: 0, state: "walk", t: 0, dir: rnd() < 0.5 ? -1 : 1, s: 0, loop: null, near: true, phase: rnd() * 6, vx: 0, vz: 0, lane: range(-0.7, 0.7), pace: range(0.85, 1.2) };
+      yaw: 0, viewYaw: 0, state: "walk", t: 0, dir: rnd() < 0.5 ? -1 : 1, s: 0, loop: null, near: true, phase: rnd() * 6, vx: 0, vz: 0, lane: range(-0.7, 0.7), pace: range(0.85, 1.2), tell: 0, tellFor: 0, tellAt: null };
     c.shift = (x, z) => this.slide(c, x, z);
     this.list.push(c);
     return c;
@@ -34,6 +34,7 @@ export class Crowd {
   }
   /** Dragged out of their own car. */
   pulledOut(v) {
+    if (v.police) return this.g.law.pulledOut(v);
     const c = this.make({ x: v.pos.x - v.right.x * 1.6, z: v.pos.z - v.right.z * 1.6 });
     c.extra = true; this.scare(c, this.g.player.pos);
   }
@@ -42,7 +43,7 @@ export class Crowd {
     c.vx = (x * Math.cos(a) - z * Math.sin(a)) / l * K.flee; c.vz = (x * Math.sin(a) + z * Math.cos(a)) / l * K.flee;
     c.state = "flee"; c.t = K.fleeTime * range(0.7, 1.2);
   }
-  alarm(p) { for (const c of this.list) if (c.state !== "leap" && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < K.hearing) this.scare(c, p); }
+  alarm(p) { for (const c of this.list) if (c.state !== "leap" && c.state !== "hurt" && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < K.hearing) this.scare(c, p); }
 
   /** Does a shot pass through someone before it reaches anything else? */
   struck(from, dir, max) {
@@ -63,8 +64,12 @@ export class Crowd {
     this.list.splice(i, 1);
     this.g.tumble(c.fig, c.pos, c.yaw, dir, knock);
     this.g.on.bystander(byPlayer);
+    if (byPlayer) this.g.law.crime("civilian", c.pos);
     this.alarm(c.pos);
   }
+
+  /** Punched: down for a moment, and in no state to report anything. */
+  punched(c, dir) { c.state = "hurt"; c.t = K.dazed; c.tell = 0; c.vx = dir.x * 1.5; c.vz = dir.z * 1.5; this.g.law.crime("assault", c.pos, c); }
 
   step(dt) {
     const g = this.g, p = g.player;
@@ -82,10 +87,10 @@ export class Crowd {
         if (l > 0.02) c.yaw = yawOf(x, z);
         if (l > 6) c.s -= c.dir * K.walk * c.pace * dt; // wait for the person, not the other way round
         c.phase += dt * 3.4;
-      } else if (c.near) { this.slide(c, c.vx * dt, c.vz * dt); c.yaw = yawOf(c.vx, c.vz); c.phase += dt * 9; }
+      } else if (c.near) { if (c.state === "hurt") { c.vx *= 1 - 3 * dt; c.vz *= 1 - 3 * dt; } this.slide(c, c.vx * dt, c.vz * dt); c.yaw = yawOf(c.vx, c.vz); c.phase += dt * 9; }
       else c.t = 0;
-      if (c.state !== "walk" && c.t <= 0) { if (c.state === "leap") this.scare(c, c.pos.clone().sub(a.set(c.vx, 0, c.vz))); else { c.state = "walk"; c.loop = null; } }
-      if (c.near && c.state !== "leap") this.dodge(c);
+      if (c.state !== "walk" && c.t <= 0) { if (c.state === "hurt") this.scare(c, p.pos); else if (c.state === "leap") this.scare(c, c.pos.clone().sub(a.set(c.vx, 0, c.vz))); else { c.state = "walk"; c.loop = null; } }
+      if (c.near && c.state !== "leap" && c.state !== "hurt") this.dodge(c);
     }
     if ((this.wait -= dt) <= 0) { this.wait = 0.5; this.manage(false); }
   }
@@ -111,8 +116,8 @@ export class Crowd {
   }
   manage(first) {
     const g = this.g, want = g.streets ? g.quality.now.civilians : 0, p = g.player.pos;
-    this.list = this.list.filter((c) => { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); return !((d > K.near + 15 || c.extra && !g.streets && d > 50) && !g.inView(c.pos.x, c.pos.z)); });
-    for (let i = this.list.length - 1; i >= 0 && this.list.length > want && g.streets; i--) if (!g.inView(this.list[i].pos.x, this.list[i].pos.z)) this.list.splice(i, 1);
+    this.list = this.list.filter((c) => { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); return c.tell > 0 || !((d > K.near + 15 || c.extra && !g.streets && d > 50) && !g.inView(c.pos.x, c.pos.z)); });
+    for (let i = this.list.length - 1; i >= 0 && this.list.length > want && g.streets; i--) if (!(this.list[i].tell > 0) && !g.inView(this.list[i].pos.x, this.list[i].pos.z)) this.list.splice(i, 1);
     for (let n = this.list.length, tries = 0; n < want && tries < 160; tries++) {
       const l = pick(pavements), s = rnd() * l.length; l.at(s, a);
       const d = Math.hypot(a.x - p.x, a.z - p.z);
@@ -126,7 +131,7 @@ export class Crowd {
       c.view.lerpVectors(c.prev, c.pos, alpha);
       if (!visible(c.view)) continue;
       c.viewYaw += wrapAngle(c.yaw - c.viewYaw) * damp(12, dt);
-      const pose = c.state === "leap" ? POSES.diveFront : POSES.run(c.phase, c.state === "flee" ? 1.15 : 0.42);
+      const pose = c.state === "leap" ? POSES.diveFront : c.state === "hurt" ? POSES.stunned(c.t * 2) : POSES.run(c.phase, c.state === "flee" ? 1.15 : 0.42);
       if (c.state === "flee") { pose.aLz = pose.aRz = 1.1; }
       c.fig.pose(pose, 14, dt); c.fig.update(c.view.x, c.view.y, c.view.z, c.viewYaw); c.fig.draw(batch);
     }

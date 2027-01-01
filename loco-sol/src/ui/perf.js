@@ -2,13 +2,12 @@ import { view } from "../core/util.js";
 import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { S } from "../data/strings.js";
-import { rnd, range } from "../core/random.js";
+import { range } from "../core/random.js";
 import { lanes } from "../world/roads.js";
 import { Driver } from "../vehicles/traffic.js";
-import { Thug } from "../ai/thug.js";
 import { el } from "./hud.js";
 
-/** The stress scene: a full street, a running gunfight and explosions, driven automatically and measured. */
+/** The stress scene: a five-star chase through full streets, with explosions, driven automatically and measured. */
 export class PerfTest {
   constructor(game, minutes) {
     this.g = game; this.length = minutes * 60; this.minutes = minutes; this.t = 0; this.boom = 4;
@@ -25,11 +24,14 @@ export class PerfTest {
     const g = this.g, p = g.player;
     p.health = T.player.health; if (p.car) { p.car.health = 100; p.car.stuck = 0; }
     if (!p.car) return;
-    this.auto.panic = 0; this.auto.step(dt); g.input.held.add("fire");
-    while (g.thugs.length < g.quality.base.active) {
-      const s = g.hiddenSpot(14, 55); if (!s) break;
-      const t = new Thug(g, s); t.style = rnd() < 0.5 ? "rush" : "cover"; g.thugs.push(t);
+    this.stuck = p.car.speed < 1.5 ? (this.stuck || 0) + dt : 0;
+    if (this.stuck > 4) { // boxed in: carry on from another street, so the scene stays busy
+      this.stuck = 0; const l = lanes.filter((l) => { const d = Math.hypot(l.from.x - p.pos.x, l.from.z - p.pos.z); return d > 40 && d < 120 && g.traffic.free(l.from, 12); })[0];
+      if (l) { p.car.place(l.from.x, l.from.z, l.yaw); this.auto.lost(); this.auto = new Driver(g, p.car, l); p.ride(); g.cam.yaw = l.yaw; }
     }
+    this.auto.panic = 0; this.auto.step(dt); g.input.held.add("fire");
+    const law = g.law; law.raise(5, p.pos, !law.stars); if (law.stars) { law.seen = true; law.unseen = 0; law.left = law.time; law.known.copy(p.pos); } // never let them lose the trail
+    if (law.heli && !law.heli.dead) law.heli.health = T.law.heli.health;
     if ((this.boom -= dt) <= 0) { this.boom = 4; const a = range(0, 6.28); g.explosion(new THREE.Vector3(p.pos.x + Math.cos(a) * 16, 0.5, p.pos.z + Math.sin(a) * 16), false, null, 0.01); }
   }
   /** Once per drawn frame, with times in milliseconds. */

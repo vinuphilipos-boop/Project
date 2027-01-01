@@ -20,6 +20,7 @@ import { Combo } from "./player/combo.js";
 import { SlowMo } from "./player/slowmo.js";
 import { Rewind } from "./rewind/recorder.js";
 import { Thug } from "./ai/thug.js";
+import { Law } from "./ai/law.js";
 import { Crowd } from "./ai/crowd.js";
 import { freeSpot } from "./ai/nav.js";
 import { Traffic } from "./vehicles/traffic.js";
@@ -65,10 +66,10 @@ class Game {
     this.barrels = new Barrels(this);
     this.physics.step(); // makes the scenery visible to ray casts
     const lit = new THREE.MeshLambertMaterial();
-    this.people = new BoxBatch(s, 2600, lit, true);
+    this.people = new BoxBatch(s, 3400, lit, true);
     this.taper = new BoxBatch(s, 120, lit, true, taperGeometry());
     this.wheels = new BoxBatch(s, 420, new THREE.MeshLambertMaterial({ flatShading: true }), true, wheelGeometry());
-    this.glow = new BoxBatch(s, 420, new THREE.MeshBasicMaterial({ toneMapped: false }));
+    this.glow = new BoxBatch(s, 460, new THREE.MeshBasicMaterial({ toneMapped: false }));
     this.blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#3a2010", transparent: true, opacity: 0.35, depthWrite: false }), 90);
     this.blobs.frustumCulled = false; s.add(this.blobs);
     this.fx = new Fx();
@@ -83,6 +84,7 @@ class Game {
     this.weapons = new Weapons(this);
     this.crowd = new Crowd(this);
     this.traffic = new Traffic(this);
+    this.law = new Law(this);
     this.quality = new Quality(this);
     this.touch = new Touch(this, root);
     this.hud = new Hud(this, root);
@@ -102,7 +104,10 @@ class Game {
 
   get practice() { return this.kind === "practice"; }
   /** Nothing at stake, so rewinds are free. */
-  get sandbox() { return this.kind === "practice" || this.kind === "drive"; }
+  get sandbox() { return this.kind === "practice"; }
+  /** Whoever the player can aim at by themselves: never bystanders, never police who aren't after them. */
+  *targets() { for (const t of this.thugs) if (t.hostile) yield t; yield* this.gunners(); }
+  *gunners() { const L = this.law; if (L.stars) for (const u of L.units) if (u.manned) yield u; if (L.heli && !L.heli.dead) yield L.heli; }
 
   applyQuality(q, pixels) {
     const sh = this.sun.shadow, size = q.shadow === 2 ? 2048 : 1024, r = q.shadow === 2 ? 42 : 24;
@@ -123,7 +128,7 @@ class Game {
       tracer: (hand, to) => { this.player.fig.muzzle(hand, muzzle); this.fx.tracer(muzzle, to); this.fx.flash(muzzle); },
       shot: (gun) => { sound[gun](); this.cam.shake(gun === "shotgun" ? 0.5 : 0.16); },
       spark: (at, enemy, n) => { this.fx.spark(at, enemy, n); if (enemy) sound.hit(); },
-      enemyShot: (t, to) => { t.fig.muzzle(0, muzzle); this.fx.tracer(muzzle, to, true); this.fx.flash(muzzle); sound.enemy(); },
+      enemyShot: (t, to) => { if (t.muzzle) t.muzzle(muzzle); else t.fig.muzzle(0, muzzle); this.fx.tracer(muzzle, to, true); this.fx.flash(muzzle); sound.enemy(); },
       warn: () => sound.warn(),
       hurt: (n, from) => { this.hud.hurt(n, from); sound.hurt(); this.cam.shake(0.35); },
       punch: (at, big) => { sound.punch(big); this.cam.shake(big ? 0.6 : 0.25); this.fx.burst({ x: at.x, y: at.y + 1.2, z: at.z }, FX_COLORS.hit, big ? 12 : 5, 4, { life: 0.3 }); },
@@ -131,6 +136,10 @@ class Game {
       fire: (c) => { sound.fire(); if (c === this.player.car) this.hud.message(S.onFire); },
       door: () => sound.door(), blocked: () => this.hud.message(S.blocked),
       bystander: (mine) => { if (mine) this.combo.lose(); sound.ko(); },
+      stars: (n) => { this.hud.message(S.law.up[n]); sound.wanted(); },
+      escaped: () => { this.hud.message(S.law.escaped); sound.escaped(); },
+      struggle: () => { sound.punch(false); this.cam.shake(0.3); },
+      heliDown: (h, style) => { sound.boom(); this.fx.burst(h.pos, FX_COLORS.flame, 14, 6, { life: 0.6, size: 0.5 }); if (style) { this.combo.kill("heli"); this.hud.message(S.law.heli); } },
       swing: () => sound.swing(), jump: () => sound.jump(), reload: () => sound.reload(), weapon: () => sound.reload(),
       land: (fall, at) => { sound.land(fall); if (fall > 1.5) this.fx.dust(at, 8); if (fall > 4) this.cam.shake(0.5); },
       bump: (at) => { sound.land(5); this.cam.shake(0.5); this.fx.dust({ x: at.x, y: at.y + 0.5, z: at.z }, 8); },
@@ -140,7 +149,7 @@ class Game {
       lost: () => { this.hud.message(S.comboLost); sound.lost(); },
       thugDown: (t, dir, knock, style) => this.knockOut(t, dir, knock, style),
       token: () => { if (this.rewind.earn()) { this.hud.message(S.rewindEarned); sound.token(); } },
-      playerDown: () => { this.combo.lose(); sound.down(); this.overT = this.rewind.ready ? T.rewind.offer : 2; },
+      playerDown: () => { this.combo.lose(); if (this.player.busted) this.hud.message(S.law.busted); sound.down(); this.overT = this.rewind.ready ? T.rewind.offer : 2; },
     };
   }
 
@@ -149,6 +158,7 @@ class Game {
     sound.start();
     this.perf?.stop(); this.perf = null;
     this.kind = kind; this.streets = kind === "drive" || kind === "perf"; this.mine = null; this.wave = 0; this.waveRest = 0.6; this.pocket = 0; this.overT = 0;
+    this.law.reset(); this.law.on = this.streets;
     for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
     for (const b of this.bodies) this.physics.removeBody(b.body);
     this.thugs = []; this.bodies = []; this.drops = []; this.fx.clear();
@@ -162,7 +172,7 @@ class Game {
     if (kind !== "perf") for (const [type, x, z, n] of [["sedan", -7.5, 11, 0], ["bike", 3.5, 11.5, 1], ["pickup", -11, 9.5, 3]]) this.traffic.add(type, { x, z, yaw: Math.PI }, PAINTS[n]).keep = true;
     this.root.classList.toggle("perf", kind === "perf"); this.root.classList.toggle("nomap", kind === "practice");
     if (kind === "perf") this.perf = new PerfTest(this, minutes);
-    this.traffic.manage(true); this.crowd.manage(true);
+    this.traffic.manage(true); this.crowd.manage(true); if (this.law.on && !this.perf) this.law.manage(true);
     this.hud.reset(); this.hud.map.set(null);
     if (this.practice) this.hud.message(S.practiceStart);
     if (kind === "drive") this.hud.message(S.driveStart);
@@ -207,12 +217,23 @@ class Game {
   }
   /** The whole town, from play or from the pause menu. */
   openMap() { if (this.mode === "play") this.pause(); if (this.mode === "paused") this.menu.map(); }
-  toTitle(note) { this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); this.menu.title(note); }
+  /** After being arrested or going down in town: cash gone, stars gone, and back on the street. */
+  wake() {
+    const p = this.player, at = TOWN.places.find((q) => q.id === (p.busted ? "sheriff" : "clinic")).door;
+    this.law.clear(); for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
+    for (const b of this.bodies) this.physics.removeBody(b.body);
+    this.thugs = []; this.bodies = []; this.drops = []; this.fx.clear(); this.traffic.clear(); this.crowd.clear(); this.mine = null;
+    this.combo.reset(); this.combo.cash = this.pocket = 0; this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
+    p.reset(); p.teleport(at.x, 0.02, at.z); p.safe.copy(p.pos); p.yaw = p.viewYaw = -Math.PI / 2; this.weapons.reset(); this.cam.reset(-Math.PI / 2); this.cam.update(0);
+    this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = T.rewind.start;
+    this.traffic.manage(true); this.crowd.manage(true); this.law.manage(true); this.hud.reset(); this.resume();
+  }
+  toTitle(note) { this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); sound.siren(0); sound.rotor(0); this.menu.title(note); }
   perfDone(report) { this.perf = null; this.mode = "title"; this.input.clear(); this.root.classList.remove("playing"); sound.stop(); this.report = report; this.menu.report(report); }
   over() {
     this.mode = "over"; this.input.clear(); this.touch.clear(); this.root.classList.remove("playing");
     if (document.pointerLockElement) document.exitPointerLock();
-    this.menu.down(this.wave, this.combo.cash + this.pocket);
+    this.kind === "drive" ? this.menu.busted(this.player.busted, this.combo.cash + this.pocket) : this.menu.down(this.wave, this.combo.cash + this.pocket);
   }
   sideways() { return this.input.touch && view.h > view.w; }
   setTouch(on) { this.input.touch = on; this.root.classList.toggle("is-touch", on); }
@@ -328,7 +349,7 @@ class Game {
     for (const t of this.thugs) if (!t.dead) t.step(dt);
     this.thugs = this.thugs.filter((t) => !t.dead);
     this.combo.step(dt);
-    this.traffic.step(dt); this.crowd.step(dt);
+    this.traffic.step(dt); this.crowd.step(dt); this.law.step(dt);
     const t0 = performance.now();
     for (const v of this.vehicles) v.before(dt);
     this.physics.step();
@@ -357,7 +378,12 @@ class Game {
     this.cam.yaw = yaw; this.cam.y = null; this.dust = 1.4; this.hud.message(S.stormTurn);
   }
 
-  mayFire(t) { return this.thugs.filter((o) => o !== t && o.firing).length < difficulty().firing; }
+  /** Only so many shoot at the player at once. Gangs and police shooting at each other don't count. */
+  mayFire(t) {
+    if (t.foe && t.foe !== this.player) return true;
+    let n = 0; for (const o of this.thugs) if (o !== t && o.firing && o.foe === this.player) n++; for (const o of this.gunners()) if (o !== t && o.firing) n++;
+    return n < difficulty().firing;
+  }
 
   // ---- Enemies, bodies and drops ------------------------------------------
   waves(dt) {
@@ -383,8 +409,7 @@ class Game {
   }
 
   /** Somewhere on the ground near the player that they can't see. */
-  hiddenSpot(min, max) {
-    const p = this.player.pos;
+  hiddenSpot(min, max, p = this.player.pos) {
     for (let i = 0; i < 16; i++) {
       const t = rnd() * Math.PI * 2, d = range(min, max), s = freeSpot({ x: clamp(p.x + Math.cos(t) * d, -EDGE, EDGE), z: clamp(p.z + Math.sin(t) * d, -EDGE, EDGE) });
       if (s && Math.hypot(s.x - p.x, s.z - p.z) > min * 0.7 && !this.inView(s.x, s.z)) return s;
@@ -394,7 +419,7 @@ class Game {
   /** Gunfire or a blast: everyone nearby reacts. */
   alarm(p) {
     if (this.alarmed > 0) return;
-    this.alarmed = 0.5; this.crowd.alarm(p); this.traffic.alarm(p);
+    this.alarmed = 0.5; this.crowd.alarm(p); this.traffic.alarm(p); this.law.alarm(p);
   }
 
   explosion(at, byPlayer, source = null, force = 1) {
@@ -412,6 +437,7 @@ class Game {
       if (v.burn > 0 && k > 0.6) v.burn = Math.min(v.burn, 0.4); // close enough to set it off
       if (!v.rail) { v.asleep = false; v.body.wakeUp(); v.body.applyImpulse({ x: d.x * v.k.mass * B.push * k * 0.5, y: v.k.mass * B.push * k * 0.3, z: d.z * v.k.mass * B.push * k * 0.5 }, true); }
     }
+    if (byPlayer && force > 0.5) this.law.crime("blast", p);
     const k = near(this.player.pos);
     if (k && !this.player.dead) { this.player.hurt(B.damage * k * B.self, p); if (!this.player.car && !this.player.dead) { this.player.vel.x += d.x * 6 * k; this.player.vel.z += d.z * 6 * k; } }
   }
@@ -436,6 +462,7 @@ class Game {
     const shells = rnd() < 0.55;
     this.drops.push({ x: t.pos.x, y: t.pos.y + 0.35, z: t.pos.z, t: 0, shells, n: shells ? T.drops.shells : int(...T.drops.cash) });
     sound.ko();
+    if (style && !t.cop) this.law.crime("gang", t.pos);
     if (!style) return; // not the player's doing
     const name = this.combo.kill(style);
     const S_ = T.slowmo, pts = T.combo.points;
@@ -474,6 +501,7 @@ class Game {
       if (near && dt && (c.burn > 0 || c.wreck && c.wreck < 12 || c.health < T.driving.smoke) && Math.random() < 0.35) this.fx.smoke(c.k.bike ? c.view : { x: c.view.x + c.fwd.x * (c.wreck ? 0 : 1.4), y: c.view.y + 0.5, z: c.view.z + c.fwd.z * (c.wreck ? 0 : 1.4) }, c.burn > 0 || c.wreck);
     }
     this.barrels.render(this.wheels, visible);
+    this.law.render(a, back ? -dt * T.rewind.speed : dt, { boxes: this.people, glow: this.glow }, visible);
     this.crowd.render(a, dt, this.people, visible);
     if (!this.cam.hidesPlayer || this.player.car || this.mode === "title") this.player.fig.draw(this.people);
     for (const t of this.thugs) if (visible(t.view)) t.fig.draw(this.people);
@@ -507,6 +535,8 @@ class Game {
     this.day.render(real);
     const car = this.player.car;
     sound.engine(!!car && !back && this.mode === "play" && !this.player.dead, car ? Math.min(1, Math.abs(car.forward) / car.k.top) : 0, car ? Math.abs(car.throttle) : 0, car ? car.skid : 0);
+    let near = 999; for (const u of this.law.sirens) near = Math.min(near, u.pos.distanceTo(eye)); const heli = this.law.heli, live = this.mode === "play" && !back;
+    sound.siren(live && this.law.stars ? clamp(1 - near / 110, 0, 1) : 0); sound.rotor(live && heli ? clamp(1 - heli.pos.distanceTo(eye) / 110, 0, 1) : 0);
     if (this.mode !== "title") this.hud.update(real);
     this.renderer.render(this.scene, this.cam.cam);
   }

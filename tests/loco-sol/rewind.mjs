@@ -52,7 +52,7 @@ check("not rewinding within 3 s ends it; without a token nothing is offered", r[
 r = await run(() => { fresh(); const C = g.combo, n = () => g.rewind.tokens, o = []; const to = (p) => { while (C.points < p) C.act(["dive", "wall"][C.points & 1]); }; adv(3); to(2500); o.push(n()); to(5000); o.push(n()); to(10000); o.push(n()); adv(1); back(); o.push(n(), C.points); return o; });
 check("combos earn rewinds at 2,500 and each doubling, 3 at most; one earned in the undone stretch is undone", JSON.stringify(r) === "[2,3,3,0,0]", r);
 r = await run(() => { fresh("drive"); adv(2); back(); const a = g.rewind.tokens; fresh("practice"); adv(2); back(); return [a, g.rewind.tokens]; });
-check("free in the practice and driving modes", r[0] === 3 && r[1] === 3, r);
+check("free in practice; in town it costs one", r[0] === 0 && r[1] === 3, r);
 
 // Vehicles
 r = await run(() => { fresh(); const v = g.traffic.add("sedan", { x: 60, z: 48.5, yaw: Math.PI / 2 }), w = g.traffic.add("pickup", { x: 20, z: 48.5, yaw: Math.PI / 2 }); g.player.teleport(60, 0.02, 53); adv(1); g.player.sitIn(v); g.rewind.clear(); note(); hold("up"); adv(3.6); const hit = [v.health, w.health, Math.hypot(w.pos.x - 20, w.pos.z - 48.5)]; const went = back(); const d = differs(); const go = v.pos.x; hold("up"); adv(1); free(); return { hit, went, d, in: g.player.car === v, drives: go - v.pos.x }; });
@@ -67,7 +67,7 @@ check("removed vehicles return solid, new ones go", !r.d.length && r.back && r.g
 // The whole street at once, several times over
 r = await run(() => {
   fresh("drive"); const out = []; g.player.teleport(50, 0.02, 40); adv(2); let big = 0;
-  for (let i = 0; i < 6; i++) { thug(g.player.pos.x + 6, g.player.pos.z - 8, false); if (i) window.noting = true; else note(); g.player.health = 100;
+  for (let i = 0; i < 6; i++) { thug(g.player.pos.x + 6, g.player.pos.z - 8, false); g.rewind.tokens = 3; if (i) window.noting = true; else note(); g.player.health = 100;
     if (i % 2 === 0) { const v = g.vehicles.find((c) => c.driver && !c.rail && c.usable); if (v) { v.driver.lost(); v.driver = null; g.crowd.pulledOut(v); g.player.sitIn(v); } }
     hold("up", "fire"); adv(3); if (i === 3) g.explosion(g.player.pos, true, null, 0.3); adv(1); big = Math.max(big, g.rewind.bytes); const went = back(1 + i * 0.7); const d = differs(); if (d.length) out.push([i, went, d]); adv(0.7); free(); if (g.player.car) g.player.exitCar(); }
   adv(5); return { out, big, off: g.vehicles.filter((v) => Math.abs(v.pos.x) > 198 || v.pos.y < -1).length, bodies: g.physics.world.bodies.len() === g.vehicles.length + g.bodies.length, things: g.vehicles.length + g.crowd.list.length };

@@ -12,7 +12,7 @@ const R = T.rewind;
 const FIELDS = {
   player: {
     num: ["health", "sinceHurt", "still", "t", "time", "yaw", "phase", "airT", "peak", "wantWall", "invuln", "grace", "rollWait", "punch", "punchT", "struck"],
-    yes: ["grounded", "airDive", "low", "leapt", "diveBack", "hitDone"], vec: ["pos", "vel", "safe"], rot: [],
+    yes: ["grounded", "airDive", "low", "leapt", "diveBack", "hitDone", "busted"], vec: ["pos", "vel", "safe"], rot: [],
     ref: ["state", "wall", "target", "car", "entering", "from", "ledge"],
   },
   weapons: { num: ["reserve", "wait", "reloading", "hand", "recent"], yes: [], vec: [], rot: [], ref: ["current", "put"] },
@@ -20,15 +20,20 @@ const FIELDS = {
   combo: { num: ["points", "mult", "time", "repeats", "sinceKill", "cash", "best", "next"], yes: [], vec: [], rot: [], ref: ["last"] },
   thug: {
     num: ["health", "stagger", "stun", "look", "blind", "exposed", "rest", "fireT", "shots", "strafe", "strafeT", "rammed", "away", "phase", "speed", "time", "yaw", "vy"],
-    yes: ["held", "low", "sees", "first"], vec: ["pos"], rot: [], ref: ["cover", "spot"],
+    yes: ["held", "low", "sees", "first"], vec: ["pos"], rot: [], ref: ["cover", "spot", "foe"],
   },
-  person: { num: ["yaw", "t", "dir", "s", "phase", "vx", "vz"], yes: ["near"], vec: ["pos"], rot: [], ref: ["state", "loop"] },
+  // what police have on top of that
+  cop: { num: ["s", "dir", "wait"], yes: ["spots", "through"], vec: [], rot: [], ref: ["beat", "post", "unit", "loop"] },
+  law: { num: ["stars", "unseen", "left", "kills", "cuff", "mash", "safe", "heliWait", "blockWait", "wait", "next"], yes: ["out", "seen"], vec: ["known"], rot: [], ref: ["block", "room"] },
+  unit: { num: ["crew", "aboard", "fireT", "shots", "rest", "find", "look", "blocked", "reverse", "tries", "idle"], yes: ["direct", "spots"], vec: [], rot: [], ref: ["path", "goal"] },
+  heli: { num: ["yaw", "health", "t", "turn", "fireT", "shots", "rest", "look"], yes: ["spots"], vec: ["pos", "vel", "light"], rot: [], ref: ["state"] },
+  person: { num: ["yaw", "t", "dir", "s", "phase", "vx", "vz", "tell", "tellFor"], yes: ["near"], vec: ["pos"], rot: [], ref: ["state", "loop", "tellAt"] },
   vehicle: {
     num: ["health", "burn", "wreck", "credit", "rollOn", "throttle", "steer", "turn", "skid", "spin", "lean", "stuck", "still", "air", "born", "down"],
-    yes: ["hand", "asleep", "rail"], vec: ["pos", "vel", "turning"], rot: ["rot"], ref: ["driver"],
+    yes: ["hand", "asleep", "rail"], vec: ["pos", "vel", "turning"], rot: ["rot"], ref: ["driver", "unit"],
   },
   driver: { num: ["panic", "blocked", "reverse"], yes: [], vec: [], rot: [], ref: ["lane", "last"] },
-  body: { num: ["t"], yes: [], vec: ["p", "vel", "turning"], rot: ["q"], ref: [] },
+  body: { num: ["t"], yes: ["found", "told"], vec: ["p", "vel", "turning"], rot: ["q"], ref: [] },
   drop: { num: ["t"], yes: [], vec: [], rot: [], ref: [] },
 };
 
@@ -87,7 +92,9 @@ export class Rewind {
     w.owners = junctions.map((j) => j.owner && { owner: j.owner, since: j.since });
     const L = f.lists;
     L.thugs = g.thugs.filter((t) => !t.dead); L.crowd = [...g.crowd.list]; L.vehicles = [...g.vehicles]; L.drivers = [...g.traffic.drivers]; L.bodies = [...g.bodies]; L.drops = [...g.drops];
-    for (const t of L.thugs) f.put(t, FIELDS.thug);
+    f.put(g.law, FIELDS.law); L.units = [...g.law.units]; for (const u of L.units) { u.aboard ||= 0; f.put(u, FIELDS.unit); }
+    w.heli = g.law.heli; if (w.heli) f.put(w.heli, FIELDS.heli);
+    for (const t of L.thugs) { f.put(t, FIELDS.thug); if (t.cop) f.put(t, FIELDS.cop); }
     for (const c of L.crowd) f.put(c, FIELDS.person);
     for (const v of L.vehicles) { v.turning ||= new THREE.Vector3(); if (v.rail || v.asleep) v.turning.set(0, 0, 0); else v.turning.copy(v.body.angvel()); f.put(v, FIELDS.vehicle); }
     w.ways = L.drivers.map((d) => [...d.way]);
@@ -110,7 +117,7 @@ export class Rewind {
     this.next();
     return true;
   }
-  *movers() { const g = this.g; yield g.player; yield* g.thugs; yield* g.crowd.list; yield* g.vehicles; yield* g.bodies; }
+  *movers() { const g = this.g; yield g.player; yield* g.thugs; yield* g.crowd.list; yield* g.vehicles; yield* g.bodies; if (g.law.heli) yield g.law.heli; }
   next() {
     this.i--; this.k = 0;
     this.yaw = this.g.cam.yaw; this.pitch = this.g.cam.pitch;
@@ -157,7 +164,10 @@ export class Rewind {
     for (const v of g.vehicles) if (!L.vehicles.includes(v)) g.physics.removeVehicle(v);
     for (const b of g.bodies) if (!L.bodies.includes(b)) g.physics.removeBody(b.body);
     g.thugs = [...L.thugs]; g.crowd.list = [...L.crowd]; g.vehicles = [...L.vehicles]; g.traffic.drivers = [...L.drivers]; g.bodies = [...L.bodies]; g.drops = [...L.drops];
-    for (const t of g.thugs) { move(t, FIELDS.thug); t.dead = false; t.fig.gun = "pistol"; t.fig.flash = 0; t.path = null; t.repath = 0; t.push.x = t.push.z = 0; }
+    const h = g.law.heli; if (h && h !== w.heli && !h.gone) { g.physics.remove(h.col); h.gone = true; }
+    f.get(g.law, FIELDS.law); g.law.units = [...L.units]; for (const u of g.law.units) f.get(u, FIELDS.unit);
+    g.law.heli = w.heli; if (w.heli) move(w.heli, FIELDS.heli);
+    for (const t of g.thugs) { move(t, FIELDS.thug); if (t.cop) f.get(t, FIELDS.cop); t.dead = false; t.fig.gun = "pistol"; t.fig.flash = 0; t.path = null; t.repath = 0; t.push.x = t.push.z = 0; }
     for (const c of g.crowd.list) move(c, FIELDS.person);
     for (const v of g.vehicles) {
       v.prevRot.copy(v.rot); const known = v.mark === was;
@@ -178,6 +188,7 @@ export class Rewind {
       if (t.gone) { t.col = t.capsule(); t.gone = false; }
       ph.setHeight(t.col, T.thug.radius, t.height); t.place(); t.prev.copy(t.pos);
     }
+    const h = g.law.heli; if (h) { if (h.gone) { h.col = h.capsule(); h.gone = false; } h.place(); h.prev.copy(h.pos); }
     for (const c of g.crowd.list) c.prev.copy(c.pos);
     for (const v of g.vehicles) {
       const b = v.body;

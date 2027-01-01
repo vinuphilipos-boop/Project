@@ -5,7 +5,7 @@ export const EDGE = 184;  // the dust storm starts here
 
 const C = { wall: "#d9a066", pink: "#d98f78", teal: "#7fae9f", cream: "#ead2a0", brick: "#b96d4a", crate: "#8d6238", steel: "#4f7a86", rim: "#a8764c", roof: "#9a4f38",
   sand: "#c9b28a", clay: "#b7795c", white: "#f0e6d2", rock: "#b5794f", rust: "#a8502f", dark: "#4a3326", green: "#5f7d45", red: "#c8331f", gold: "#e0a83a" };
-const B = [], LOOKS = [], COVER = [], LAMPS = [], BARRELS = [], GLASS = [];
+const B = [], LOOKS = [], COVER = [], LAMPS = [], BARRELS = [], GLASS = [], ROOMS = [];
 const add = (x, z, w, d, h, color, o = {}) => { const b = { x, z, w, d, h, y: 0, color, ...o }; B.push(b); return b; };
 const house = (x, z, w, d, h, color, o) => add(x, z, w, d, h, color, { house: true, ...o });
 const look = (x, z, w, d, h, color, o = {}) => LOOKS.push({ x, z, w, d, h, y: 0, color, ...o });
@@ -23,6 +23,7 @@ const bridge = (x0, z0, x1, z1, y, width = 1.8) => {
 };
 /** A building you can walk into. Doors: [side, offset along the wall, width, height]. */
 const room = (x, z, w, d, h, color, doors, y = 0) => {
+  ROOMS.push({ x, z, w, d, h, y, doors: doors.map(([s, o]) => ({ x: x + (s === "e" ? w / 2 : s === "w" ? -w / 2 : o), y, z: z + (s === "s" ? d / 2 : s === "n" ? -d / 2 : o), nx: s === "e" ? 1 : s === "w" ? -1 : 0, nz: s === "s" ? 1 : s === "n" ? -1 : 0 })) });
   const t = 0.3;
   for (const side of ["n", "s", "e", "w"]) {
     const along = side === "n" || side === "s", len = along ? w : d - 2 * t, off = { n: -d / 2 + t / 2, s: d / 2 - t / 2, e: w / 2 - t / 2, w: -w / 2 + t / 2 }[side];
@@ -80,7 +81,7 @@ house(-78, -62, 10, 10, 4.5, C.teal); stairs(-73.2, -68.05, -1, 0, 11, { landing
 house(-64, -62, 14, 10, 6, C.pink); house(-76, -77, 14, 12, 5, C.cream); house(-62, -77, 10, 12, 7.5, C.brick);
 bridge(-57, -62, -35, -62, 6);
 house(-29.5, -62, 11, 10, 6, C.clay); house(-15.5, -64, 11, 14, 5, C.cream);
-room(1, -65, 16, 16, 5.5, C.pink, [["s", 0, 2.6, 2.7], ["n", -5, 1.6, 2.4], ["e", 3, 1.6, 2.4]]); // the family cantina
+room(1, -65, 16, 16, 5.5, C.pink, [["s", 0, 2.6, 2.7], ["n", -4.5, 1.6, 2.4], ["e", 3.5, 1.6, 2.4]]); // the family cantina
 house(17, -62, 10, 10, 6.5, C.teal); house(30, -62, 10, 10, 6, C.wall);
 house(-29, -78, 12, 10, 7, C.sand); house(-14, -79, 10, 8, 6, C.brick); house(1, -80, 9, 6, 4, C.clay); house(16, -78, 10, 10, 8.5, C.pink); house(29, -78, 12, 10, 7, C.cream);
 bridge(35, -62, 57, -62, 6);
@@ -102,7 +103,7 @@ stairs(-2, -110, 0, -1, 10, { rise: 0.3, run: 0.6, width: 4 });    // alley up t
 stairs(13, -121, 0, -1, 10, { rise: 0.3, run: 0.6, width: 4, y: 3 }); // and to the second
 for (const [x, w, h, c] of [[-29, 10, 3.6, C.wall], [-16, 11, 5, C.white], [-1.5, 11, 3.8, C.pink]]) house(x, -124.3, w, 5.4, h, c, { y: 3 });
 for (const [x, w, h, c] of [[-28, 12, 4.5, C.teal], [-12, 12, 3.6, C.brick], [4, 12, 5.5, C.cream], [27, 14, 4, C.clay]]) house(x, -135.5, w, 7, h, c, { y: 6 });
-room(27.5, -123, 12, 8, 3.6, C.gold, [["s", 0, 2, 2.5], ["w", 1, 1.6, 2.4]], 3); // safehouse
+room(27.5, -123, 12, 8, 3.6, C.gold, [["s", 0, 2, 2.5], ["w", 1.5, 1.6, 2.4]], 3); // safehouse
 add(31.8, -125.3, 2.2, 3, 0.55, C.red, { y: 3, plain: true }); add(23.3, -126.1, 1.8, 1, 0.9, C.dark, { y: 3, plain: true }); look(23.3, -125.58, 0.4, 0.08, 0.3, C.gold, { y: 3.4 });
 add(28.5, -126.1, 1.8, 1, 0.9, C.crate, { y: 3, plain: true }); look(27.5, -122.5, 4, 2.6, 0.05, C.red, { y: 3 });
 lamp(27.5, -123, 5.9, true); lamp(-8, -117, 3); lamp(20, -117, 3); lamp(-4, -129, 6); lamp(20, -129, 6); lamp(3, -105.5);
@@ -149,6 +150,7 @@ for (const [x, z, h] of [[-110, -100, 3], [-108, -62, 2.2], [-134, -96, 2.6], [-
   [162, 0, 3], [176, -40, 2.4], [160, -110, 2.8], [164, 130, 2.2], [-162, -10, 2.6], [-178, 18, 3], [-160, 120, 2.4], [-166, -60, 2.2], [0, 164, 2.6], [-40, 176, 3], [110, 162, 2.4], [-90, 162, 2.8], [-20, -164, 2.4], [70, -164, 3], [-110, -162, 2.6], [140, -172, 2.2]]) cactus(x, z, h);
 
 export const TOWN = {
+  rooms: ROOMS, // buildings to walk into, with their doors
   boxes: B, looks: LOOKS, glass: GLASS, cover: COVER, lamps: LAMPS, barrels: BARRELS,
   start: { x: 0, z: 9.5, yaw: 0 },
   spawns: [[-34, -34], [10, -34], [37, -24], [35, -8], [35, 24], [18, 35], [-8, 35], [-35, 35], [-35, 7], [-35, -14], [-10, -12], [8, -18]],

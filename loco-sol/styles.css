@@ -53,6 +53,11 @@ button, select, input { font: inherit; }
 .slowfx { opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse, transparent 55%, rgba(16, 90, 88, .5)); } .slowfx.on { opacity: 1; }
 .dust { opacity: 0; background: #c98d55; }
 .map { position: absolute; left: calc(20px + var(--l)); bottom: calc(96px + var(--b)); width: 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink); background: #8a5a3c; } .map canvas { display: block; width: 100%; height: 100%; }
+.stars { position: absolute; right: calc(24px + var(--r)); top: calc(56px + var(--t)); display: none; grid-template-columns: repeat(5, 1fr); gap: 4px 5px; filter: drop-shadow(0 1px 1px var(--ink)); } .stars.on { display: grid; }
+.stars i { width: 24px; height: 24px; background: var(--ink); opacity: .45; clip-path: polygon(50% 0, 63% 36%, 100% 38%, 71% 60%, 81% 97%, 50% 76%, 19% 97%, 29% 60%, 0 38%, 37% 36%); } .stars i.on { background: var(--gold); opacity: 1; }
+.stars b { grid-column: 1 / -1; height: 5px; background: #4aa3ff; transform-origin: right; visibility: hidden; } .stars.search b { visibility: visible; } .stars.search i.on { animation: blink .8s steps(2, jump-none) infinite; } @keyframes blink { to { opacity: .35; } }
+.cuff { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); display: none; padding: 6px 18px 10px; font-size: clamp(24px, 6vh, 44px); line-height: 1.1; white-space: nowrap; color: var(--ink); background: var(--gold); text-shadow: none !important; } .cuff.on { display: block; }
+.cuff .track { height: 8px; margin-top: 4px; background: rgba(42, 18, 11, .3); } .cuff i { display: block; height: 100%; background: var(--red); transform-origin: left; }
 .moves { position: absolute; right: calc(24px + var(--r)); top: calc(60px + var(--t)); margin: 0; padding: 0; list-style: none; text-align: right; font: 15px/1.25 var(--text); }
 .moves li { margin-bottom: 6px; } .moves b { display: block; font-size: 16px; } .moves .done { opacity: .5; } .moves .done b { text-decoration: line-through; }
 
@@ -102,6 +107,7 @@ button, select, input { font: inherit; }
 .is-touch .combo { left: calc(16px + var(--l)); top: calc(104px + var(--t)); } .is-touch .mult { font-size: 38px; } .is-touch .pts { font-size: 20px; } .is-touch .act { font-size: 15px; line-height: 1.2; } .is-touch .timer { margin: 4px 0; }
 .is-touch .gun { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(8px + var(--t)); text-align: center; } .is-touch .gun .ammo { font-size: 26px; } .is-touch .gun .name { font-size: 13px; line-height: 1.1; white-space: nowrap; }
 .is-touch .top { right: calc(74px + var(--r)); top: calc(10px + var(--t)); font-size: 18px; line-height: 1.25; gap: 0; flex-direction: column; text-align: right; }
+.is-touch .stars { right: calc(74px + var(--r)); top: calc(36px + var(--t)); gap: 3px; } .is-touch .stars i { width: 15px; height: 15px; } .is-touch .stars b { height: 4px; } .is-touch .cuff { top: calc(84px + var(--t)); font-size: 24px; }
 .is-touch .say { top: calc(56px + var(--t)); font-size: 24px; line-height: 1.1; }
 .is-touch .tape { top: calc(56px + var(--t)); font-size: 24px; } .is-touch .offer { top: calc(84px + var(--t)); font-size: 24px; } .is-touch .pip { width: 12px; height: 9px !important; margin-left: 3px; }
 .is-touch .perfbar { font-size: 20px; }
@@ -141,4 +147,4 @@ button, select, input { font: inherit; }
 .menu.bigmap-screen .card { width: auto; max-width: 1200px; grid-template: auto auto auto 1fr / minmax(190px, 1fr) var(--m); column-gap: 26px; align-items: start; } .menu.bigmap-screen .card > * { grid-column: 1; min-width: 0; } .menu.bigmap-screen .card > .bigmap { grid-column: 2; grid-row: 1 / span 4; }
 .bigmap { width: var(--m) !important; height: var(--m) !important; cursor: crosshair; touch-action: manipulation; border: 3px solid var(--paper); } .is-touch .menu.bigmap-screen { padding-top: calc(14px + var(--t)); padding-bottom: calc(14px + var(--b)); }
 .rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .rotate .go { margin: 20px auto 0; } .sideways .rotate { display: grid; }
-@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } #game.rewinding::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } .stars.search i.on { animation: none; } #game.rewinding::after { animation: none; } }

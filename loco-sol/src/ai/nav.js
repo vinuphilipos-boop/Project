@@ -95,7 +95,7 @@ function pop() {
   return top;
 }
 /** A good route on foot as a few straight legs, or null. */
-export function findPath(a, b) {
+export function findPath(a, b, avoid = null) { // avoid: a building to go round, not through
   const start = cell(a), goal = cell(b);
   if (start < 0 || goal < 0) return null;
   run++; heapI.length = heapF.length = 0;
@@ -110,6 +110,7 @@ export function findPath(a, b) {
     const x = i % N, z = (i - x) / N;
     for (let k = 0; k < 8; k++) {
       const dx = DIRS[k][0], dz = DIRS[k][1];
+      if (avoid && Math.abs(centre(x + dx) - avoid.x) < avoid.w / 2 && Math.abs(centre(z + dz) - avoid.z) < avoid.d / 2) continue;
       if (!ok(x + dx, z + dz) || (k > 3 && (!ok(x + dx, z) || !ok(x, z + dz)))) continue;
       const j = (z + dz) * N + x + dx, c = cost[i] + (k > 3 ? 1.414 : 1);
       if (closed[j] === run || stamp[j] === run && cost[j] <= c || Math.abs(height[i] - height[j]) > 0.01 && !linked(x, z, dx, dz)) continue;

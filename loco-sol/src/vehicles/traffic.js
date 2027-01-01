@@ -5,6 +5,7 @@ import { rnd, pick } from "../core/random.js";
 import { lanes, exits, parking, nearestRoad } from "../world/roads.js";
 import { Vehicle } from "./vehicle.js";
 import { PAINTS } from "./models.js";
+import { POLICE } from "../ai/law.js";
 
 const K = T.traffic, UP = new THREE.Vector3(0, 1, 0);
 
@@ -118,7 +119,7 @@ export class Traffic {
   }
   /** first: fill the streets at once, before anyone is looking */
   manage(first) {
-    const g = this.g, p = g.player.pos, q = g.quality.now, want = g.streets ? q : { traffic: 0, parked: 0 };
+    const g = this.g, p = g.player.pos, q = g.quality.now, want = g.streets ? { traffic: Math.max(2, q.traffic - g.law.units.length * 2), parked: Math.max(2, q.parked - g.law.units.length) } : { traffic: 0, parked: 0 };
     const away = (v) => Math.hypot(v.pos.x - p.x, v.pos.z - p.z);
     this.drivers = this.drivers.filter((d) => d.car.driver === d);
     for (const d of this.drivers) { // full physics only near the player
@@ -127,18 +128,19 @@ export class Traffic {
       else if (far < K.near && d.car.rail) d.car.setRail(false);
     }
     for (const v of [...g.vehicles]) {
+      if (v.unit) continue; // the police look after their own
       if (v === g.player.car || v === g.player.entering && g.player.state === "enter") continue;
       const hidden = !g.inView(v.pos.x, v.pos.z), far = away(v);
       if (v.driver && far > K.drop && hidden || v.wreck > T.driving.wreckLife && (hidden || far > 60) || v === g.mine && far > 150 && hidden || v !== g.mine && !v.keep && !v.driver && v.credit <= 0 && far > 150 && hidden) this.remove(v);
     }
     const spare = (list, n) => { for (const v of list) { if (n <= 0) break; if (!g.inView(v.pos.x, v.pos.z)) { this.remove(v); n--; } } };
-    const parked = g.vehicles.filter((v) => !v.driver && !v.wreck && v !== g.mine && !v.keep && v.credit <= 0);
+    const parked = g.vehicles.filter((v) => !v.driver && !v.wreck && !v.unit && v !== g.mine && !v.keep && v.credit <= 0);
     if (g.streets) { spare(this.drivers.map((d) => d.car), this.drivers.length - want.traffic); spare(parked, parked.length - want.parked); }
     for (let i = this.drivers.length, tries = 0; i < want.traffic && tries < 60; tries++) {
       const l = pick(lanes), t = 0.15 + rnd() * 0.6, at = { x: l.from.x + (l.to.x - l.from.x) * t, z: l.from.z + (l.to.z - l.from.z) * t, yaw: l.yaw };
       const d = Math.hypot(at.x - p.x, at.z - p.z);
       if (d < 25 || d > K.stock || !this.free(at, 11) || !first && !this.hidden(at)) continue;
-      const v = this.add(rnd() < 0.7 ? "sedan" : "pickup", at), a = new Driver(g, v, l);
+      const r = rnd(), law = g.law.on && !this.drivers.some((d) => d.car.type === "cruiser"), v = law ? this.add("cruiser", at, POLICE.cruiser) : this.add(r < 0.7 ? "sedan" : "pickup", at), a = new Driver(g, v, l);
       v.driver = a; this.drivers.push(a); i++;
       if (d > K.far) v.setRail(true);
     }

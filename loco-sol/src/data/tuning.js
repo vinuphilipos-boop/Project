@@ -33,7 +33,7 @@ export const T = {
 
   combo: {
     window: 4, maxMult: 10, pointsPerCash: 10, repeat: [1, 0.7, 0.4, 0.2], doubleWindow: 0.45,
-    points: { kill: 25, dive: 100, wall: 150, double: 200, takedown: 150, leap: 250, blast: 100, ram: 25 },
+    points: { kill: 25, dive: 100, wall: 150, double: 200, takedown: 150, leap: 250, blast: 100, ram: 25, heli: 300 },
   },
 
   // length: seconds of play kept. least: the least worth going back. shortest: a quick tap still goes this far.
@@ -43,6 +43,28 @@ export const T = {
     health: 60, speed: 4.1, radius: 0.4, height: 1.7, lowHeight: 0.95, damage: 9,
     windup: 0.55, firstWindup: 0.85, shotGap: 0.3, burst: [2, 3], rest: [1.1, 2.3],
     sight: 32, near: 5, far: 13, accuracy: 0.62, giveUp: 8,
+  },
+  officer: {
+    health: 60, speed: 4.6, radius: 0.4, height: 1.7, lowHeight: 0.95, damage: 7,
+    windup: 0.6, firstWindup: 0.9, shotGap: 0.32, burst: [2, 3], rest: [1.3, 2.5], sight: 38, near: 5, far: 14, accuracy: 0.55, giveUp: 8,
+  },
+  squad: { // armoured, from four stars
+    health: 120, speed: 4.2, radius: 0.4, height: 1.7, lowHeight: 0.95, damage: 9,
+    windup: 0.55, firstWindup: 0.8, shotGap: 0.22, burst: [3, 5], rest: [1.2, 2.2], sight: 42, near: 5, far: 16, accuracy: 0.6, giveUp: 7,
+  },
+  law: {
+    // one line per star, from none to five: officers on foot, cars, and what else comes
+    levels: [{ foot: 2, cars: 0 }, { foot: 3, cars: 0 }, { foot: 4, cars: 1 }, { foot: 4, cars: 2, block: true }, { foot: 4, cars: 2, block: true, squad: true }, { foot: 5, cars: 2, block: true, squad: true, heli: true }],
+    radius: [60, 85, 110, 135, 160], time: [10, 17, 25, 32, 40], // the search, by stars
+    // range: how close a bystander must be to notice
+    crimes: { theft: { stars: 1, range: 12 }, carjack: { stars: 1, range: 28 }, assault: { stars: 1, range: 24 }, civilian: { stars: 2, range: 28 }, blast: { stars: 2, range: 40 }, cop: { stars: 3, range: 32 }, gang: { stars: 1, range: 0, policeOnly: true } },
+    more: 3, // officers down for each star after the third
+    witness: { time: 5, most: 3 },
+    sight: 48, calmSight: 32, arc: 1.75, hear: 45, brawl: 24, walk: 1.5, run: 5.4, every: 2.5, board: 22,
+    arrest: { reach: 1.5, grab: 0.6, time: 2, mash: 5, stun: 1.8, free: 3 },
+    block: { near: 80, far: 150, wait: 22, gap: 3.8 },
+    carGun: { damage: 6, accuracy: 0.5, windup: 0.6, shotGap: 0.25, burst: [2, 4], rest: [1.6, 3] },
+    heli: { health: 300, height: 25, circle: 17, speed: 30, light: 9, back: 60, gun: { damage: 6, accuracy: 0.5, windup: 0.8, shotGap: 0.14, burst: [4, 7], rest: [2, 3.4] } },
   },
   bodies: { life: 30 },
   day: { length: 1440, start: 10, waves: 16, perf: 19.9 }, // a day lasts 1440 s; the rest are hours on the clock
@@ -55,6 +77,8 @@ export const T = {
   vehicles: {
     sedan: { w: 1.8, h: 0.55, l: 4.3, x: 0.8, f: -1.35, r: 1.35, mass: 1200, wheel: 0.36, tyre: 0.24, accel: 11, brake: 20, top: 33, steer: 0.62, grip: 2.6, slide: 0.35, corner: 17, seat: [-0.38, 0.06, 0.1], armour: 1, cam: 6.4 },
     pickup: { w: 2, h: 0.65, l: 5, x: 0.88, f: -1.6, r: 1.55, mass: 2300, wheel: 0.44, tyre: 0.3, accel: 8.5, brake: 17, top: 27, steer: 0.55, grip: 2.3, slide: 0.32, corner: 13, seat: [-0.42, 0.28, -0.25], armour: 1.6, cam: 7.2 },
+    cruiser: { w: 1.8, h: 0.55, l: 4.3, x: 0.8, f: -1.35, r: 1.35, mass: 1400, wheel: 0.36, tyre: 0.24, accel: 12, brake: 21, top: 35, steer: 0.62, grip: 2.7, slide: 0.35, corner: 18, seat: [-0.38, 0.06, 0.1], armour: 1.3, cam: 6.4 },
+    van: { w: 2.3, h: 0.75, l: 5.8, x: 0.98, f: -1.9, r: 1.8, mass: 3800, wheel: 0.46, tyre: 0.34, accel: 9.5, brake: 17, top: 29, steer: 0.55, grip: 2.4, slide: 0.32, corner: 13, seat: [-0.5, 0.4, -1.9], armour: 3, cam: 8.2, cab: 1.4 },
     bike: { w: 0.5, h: 0.5, l: 2, x: 0.14, f: -0.72, r: 0.72, mass: 280, wheel: 0.34, tyre: 0.14, accel: 15, brake: 20, top: 42, steer: 0.6, grip: 2.8, slide: 0.55, corner: 19, seat: [0, 0.38, 0.25], armour: 0.6, cam: 5.2, bike: true },
   },
   driving: {
@@ -65,7 +89,7 @@ export const T = {
   },
   blast: { radius: 6.5, damage: 130, self: 0.5, push: 9 },
   traffic: { speed: 11, highway: 18, panicSpeed: 18, panic: 7, near: 70, far: 85, hearing: 45, stock: 165, drop: 200 },
-  crowd: { walk: 1.35, flee: 5.6, fleeTime: 5, hearing: 26, near: 85 },
+  crowd: { walk: 1.35, flee: 5.6, fleeTime: 5, dazed: 2.5, hearing: 26, near: 85 },
 
   // Starting budgets per device class. The scaler trims from here; handling and rules never change.
   quality: {

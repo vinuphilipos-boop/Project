@@ -36,6 +36,8 @@ export class Hud {
     this.ammo = el("div", "ammo", "", this.gun); this.gunName = el("div", "name", "", this.gun);
     this.top = el("div", "top", undefined, this.root);
     this.wave = el("span", "wave", "", this.top); this.cash = el("span", "cash", "$0", this.top);
+    this.stars = el("div", "stars", undefined, this.root); this.stars.setAttribute("role", "img"); this.star = Array.from({ length: 5 }, () => el("i", "", undefined, this.stars)); this.hunt = el("b", "", undefined, this.stars);
+    this.cuff = el("div", "cuff", undefined, this.root); this.cuffText = el("span", "", "", this.cuff); this.cuffBar = el("i", "", undefined, el("div", "track", undefined, this.cuff));
     this.combo = el("div", "combo", undefined, this.root);
     this.mult = el("div", "mult", "", this.combo); this.pts = el("div", "pts", "", this.combo);
     this.timer = el("i", "", undefined, el("div", "timer", undefined, this.combo));
@@ -103,6 +105,12 @@ export class Hud {
     this.set("offer", offer, (n) => { this.offer.textContent = n ? S.rewindOffer(g.input.touch ? S.rewindTouch : S.rewindKey, n) : ""; g.touch.buttons.rewind.classList.toggle("hot", n > 0); });
     if (rw.active) this.tapeBar.style.transform = `scaleX(${rw.left.toFixed(3)})`;
     this.set("slowOn", g.slow.active, (on) => { this.slowEl.classList.toggle("on", on); this.slow.b.classList.toggle("on", on); });
+    const law = g.law;
+    this.set("stars", law.stars, (n) => { this.stars.classList.toggle("on", n > 0); this.star.forEach((e, i) => e.classList.toggle("on", i < n)); this.stars.setAttribute("aria-label", n ? S.law.stars(n) : S.law.clear); });
+    this.set("hunt", law.searching, (on) => this.stars.classList.toggle("search", on));
+    if (law.stars) this.set("left", Math.round(law.left / law.time * 50), (n) => { this.hunt.style.transform = `scaleX(${Math.max(0, n) / 50})`; });
+    this.set("held", p.state === "held", (on) => { this.cuff.classList.toggle("on", on); if (on) this.cuffText.textContent = S.law.free(g.input.touch ? S.law.freeTouch : S.law.freeKey); });
+    if (p.state === "held") this.cuffBar.style.transform = `scaleX(${Math.min(1, law.cuff / T.law.arrest.time).toFixed(3)})`;
     const ammo = w.current === "fists" ? "" : w.reloading > 0 ? S.reloading : w.current === "shotgun" ? `${w.mag.shotgun} / ${w.reserve}` : `${w.mag.pistols}`;
     this.set("ammo", ammo, (t) => { this.ammo.textContent = t; });
     this.set("gun", w.current, (n) => { this.gunName.textContent = S.weapons[n]; });
@@ -116,7 +124,7 @@ export class Hud {
 
     const locks = [0, 1].map((i) => w.aiming || g.input.touch || p.car ? w.locks[i] : null);
     if (locks[1] === locks[0]) locks[1] = null;
-    for (const i of [0, 1]) if (locks[i] && !locks[i].dead) this.place(this.locks[i], locks[i].chest(v.clone())); else this.locks[i].style.display = "none";
+    for (const i of [0, 1]) if (locks[i] && !locks[i].dead && !locks[i].gone) this.place(this.locks[i], locks[i].chest(v.clone())); else this.locks[i].style.display = "none";
     this.set("cross", p.dead || !!p.car || w.current === "fists", (off) => { this.cross.style.display = off ? "none" : "block"; });
 
     // Arrows at the edge: someone out of view is about to shoot, or just did
@@ -129,7 +137,7 @@ export class Hud {
       e.style.transform = `translate(${view.w / 2 - Math.sin(a) * r}px, ${view.h / 2 - Math.cos(a) * r}px) rotate(${-a}rad)`;
     };
     if ((this.fromT -= real) > 0) arrow(this.from, true);
-    for (const t of g.thugs) if (t.firing && !t.dead) {
+    for (const t of [...g.thugs, ...g.gunners()]) if (t.firing && !t.dead && (!t.foe || t.foe === p)) {
       v.copy(t.pos); v.y += 1; v.project(g.cam.cam);
       if (v.z >= 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) arrow(t.pos, false);
     }
@@ -144,7 +152,7 @@ export class Hud {
 
     // One prompt at a time: what the action key would do here
     const e = p.finishable(), near = e ? null : p.nearCar();
-    this.set("near", e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
+    this.set("near", p.state === "held" ? "free" : e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
     const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
       : car?.burn > 0 ? ["E", S.getOut, car.view.clone()] : car?.canRight ? ["Space", S.flip, car.view.clone()] : null;
     if (tip && !g.input.touch && this.place(this.tip, tip[2])) this.set("tip", tip[1], () => { this.tip.replaceChildren(el("kbd", "", tip[0]), ` ${tip[1]}`); });

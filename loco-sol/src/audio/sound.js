@@ -58,6 +58,27 @@ class Sound {
     m.a.frequency.setTargetAtTime(hz, t, 0.05); m.b.frequency.setTargetAtTime(hz * 0.502, t, 0.05); m.f.frequency.setTargetAtTime(260 + revs * 900 + load * 700, t, 0.05);
     m.g.gain.setTargetAtTime(on ? 0.1 + load * 0.08 : 0, t, 0.08); m.ng.gain.setTargetAtTime(on ? Math.min(0.16, Math.max(0, skid - 2.5) * 0.03) : 0, t, 0.05);
   }
+  /** Loops that play all the time at a volume of 0 to 1. Made the first time they're needed. */
+  siren(n) {
+    const c = this.ctx; if (!c || !n && !this.wail) return;
+    if (!this.wail) {
+      const o = c.createOscillator(), l = c.createOscillator(), d = c.createGain(), f = c.createBiquadFilter(), g = c.createGain();
+      o.type = "sawtooth"; o.frequency.value = 820; l.type = "triangle"; l.frequency.value = 0.55; d.gain.value = 290; f.type = "bandpass"; f.frequency.value = 1100; f.Q.value = 0.8; g.gain.value = 0;
+      l.connect(d).connect(o.frequency); o.connect(f).connect(g).connect(this.out); o.start(); l.start(); this.wail = { g, l };
+    }
+    this.wail.g.gain.setTargetAtTime(n * n * 0.13, c.currentTime, 0.12); this.wail.l.frequency.setTargetAtTime(0.55 * this.rate, c.currentTime, 0.1);
+  }
+  rotor(n) {
+    const c = this.ctx; if (!c || !n && !this.chop) return;
+    if (!this.chop) {
+      const s = c.createBufferSource(), l = c.createOscillator(), d = c.createGain(), f = c.createBiquadFilter(), g = c.createGain(), v = c.createGain();
+      s.buffer = this.noise; s.loop = true; f.type = "lowpass"; f.frequency.value = 420; l.type = "sawtooth"; l.frequency.value = 11; d.gain.value = 0.5; g.gain.value = 0.5; v.gain.value = 0;
+      l.connect(d).connect(g.gain); s.connect(f).connect(g).connect(v).connect(this.out); s.start(); l.start(); this.chop = { v, l };
+    }
+    this.chop.v.gain.setTargetAtTime(n * 0.5, c.currentTime, 0.15); this.chop.l.frequency.setTargetAtTime(11 * this.rate, c.currentTime, 0.1);
+  }
+  wanted() { for (const [i, f] of [330, 440, 330].entries()) this.tone(0.22, f, f * 1.04, 0.2, { type: "sawtooth", at: i * 0.14, pitch: 1 }); }
+  escaped() { for (const [i, f] of [392, 523, 659].entries()) this.tone(0.3, f, f, 0.14, { type: "triangle", at: i * 0.1, pitch: 1 }); }
   door() { this.hiss(0.07, 700, 0.4); this.tone(0.07, 130, 70, 0.3); }
   crash(n) { if (this.once("crash", 0.12)) { const g = Math.min(1, n / 14); this.hiss(0.35, 2600, 0.3 + g * 0.6); this.tone(0.25, 120, 40, 0.3 + g * 0.5, { type: "square" }); this.hiss(0.3, 5200, g * 0.3, { type: "highpass", to: 3000, at: 0.05 }); } }
   boom() { if (this.once("boom", 0.1)) { this.hiss(1.3, 1800, 1, { to: 60 }); this.tone(0.9, 90, 24, 1); this.hiss(0.25, 5000, 0.6); } }

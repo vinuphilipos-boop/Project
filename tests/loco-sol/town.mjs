@@ -3,7 +3,7 @@ const { page, errors, close } = await open();
 const run = (f, a) => page.evaluate(f, a);
 await page.evaluate(async () => {
   const at0 = "/loco-sol/src/"; window.nav = await import(at0 + "ai/nav.js"); window.roads = await import(at0 + "world/roads.js"); window.TOWN = (await import(at0 + "world/town.js")).TOWN;
-  window.fresh = () => { begin(); g.start("drive"); g.traffic.clear(); g.crowd.clear(); g.streets = false; adv(0.1); };
+  window.fresh = () => { begin(); g.start("drive"); g.law.clear(); g.law.on = false; g.traffic.clear(); g.crowd.clear(); g.streets = false; adv(0.1); };
   // Runs through points the way a player would: sprint, and jump at edges and walls
   window.runner = (x, y, z, points, { jumps = true, secs = 60 } = {}) => {
     const p = g.player; fresh(); at(x, y, z); let low = 99, i = 0, t = 0; const falls = [];

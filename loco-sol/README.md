@@ -3,8 +3,8 @@
 A browser-based stunt-action game: slow-mo dives, wall-runs, wall-flips and dual pistols in a sun-baked border town.
 The full plan is in [SPEC.md](../SPEC.md).
 
-**Now:** stage 4 of 8. The whole town: streets, joined-up rooftops, a hillside, a highway and three buildings to walk into,
-with traffic, townspeople, day and night, a map, and a dust storm at the edge. Police arrive in stage 5; shops open in stage 6.
+**Now:** stage 5 of 8. The law: crimes only count if someone sees them, five stars of police response up to a helicopter,
+a search to slip away from, and arrest. Shops open in stage 6.
 
 ## Play it
 
@@ -26,7 +26,8 @@ Phones play in landscape.
 | Driving | W S A D, Space for the handbrake, left button to shoot (aims by itself) |
 | R, 1-3, wheel | Reload, weapons |
 | M | Map. Click it to set a marker; the gold line shows the way by road |
-| T | Hold to rewind. Costs one rewind; combos of 2,500 points earn more, 3 at most. Free in practice and when driving around |
+| T | Hold to rewind. Costs one rewind; combos of 2,500 points earn more, 3 at most. Free in practice |
+| Wanted | Get out of sight, then stay hidden or leave the blue circle on the map until the clock runs out. If an officer grabs you, mash E |
 
 On a phone: left thumb moves (push to the edge to sprint), right thumb looks, aim locks on by itself. Tap the small map for the big one.
 
@@ -37,8 +38,8 @@ Android goes full screen when play starts. iPhone browsers don't allow that: ope
 
 ## Performance test
 
-Choose **Performance test** on the title screen. It plays itself for 1 or 15 minutes in the busiest scene the device class
-allows, then shows whether the device meets its target in the spec, with numbers to copy. Stage 2 passes when a real
+Choose **Performance test** on the title screen. It plays itself for 1 or 15 minutes: a five-star chase with as many police as the device class
+allows, then shows whether the device meets its target in the spec, with numbers to copy. Stages 2 and 5 pass when a real
 3-4 GB Android passes the 15-minute run. Graphics quality is picked automatically at first start and can be changed in Settings.
 
 ## Change it
@@ -47,6 +48,7 @@ allows, then shows whether the device meets its target in the spec, with numbers
 - Anything new that changes during play must be added to the lists at the top of `src/rewind/recorder.js`, or rewinding will miss it.
 - No build step. Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache-2.0) are in `vendor/`, unmodified.
 - The town is a hand-written list in `src/world/town.js`; the streets are in `src/world/roads.js`. `town.mjs` below checks that nothing stands in a road and that everything can still be reached.
+- The police are in `src/ai/law.js` (crimes, stars, who gets sent) and `src/ai/police.js` (officers, cars, helicopter). Their numbers are under `law` in `tuning.js`.
 - Light through the day is the table at the top of `src/world/day.js`.
 
 ## Check it
@@ -59,7 +61,8 @@ node tests/loco-sol/combat.mjs
 node tests/loco-sol/driving.mjs
 node tests/loco-sol/streets.mjs
 node tests/loco-sol/town.mjs
+node tests/loco-sol/law.mjs
 node tests/loco-sol/rewind.mjs
 node tests/loco-sol/platform.mjs
-node tests/loco-sol/soak.mjs 1 15 waves   # random play: seed, game minutes, waves or drive
+node tests/loco-sol/soak.mjs 1 15 waves   # random play: seed, game minutes, waves, drive or law
 ```

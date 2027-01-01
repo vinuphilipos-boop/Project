@@ -29,7 +29,7 @@ export class Player {
     this.invuln = 0; this.grace = 0; this.rollWait = 0; this.stumbleAfter = 0;
     this.wall = null; this.usedWalls = new Set();
     this.punch = -1; this.punchT = 9; this.target = null; this.low = false;
-    this.car = null; this.leapt = false; this.struck = 0; this.col.setEnabled(true);
+    this.car = null; this.leapt = false; this.struck = 0; this.busted = false; this.col.setEnabled(true);
     this.vel.set(0, 0, 0);
     this.setLow(false, true);
     this.teleport(s.x, 0.02, s.z);
@@ -38,7 +38,7 @@ export class Player {
   get dead() { return this.state === "dead"; }
   get height() { return this.low ? P.lowHeight : P.height; }
   /** Busy states can't shoot, reload or punch. */
-  get canShoot() { return !["roll", "mantle", "takedown", "stumble", "enter", "dead"].includes(this.state); }
+  get canShoot() { return !["roll", "mantle", "takedown", "stumble", "enter", "held", "dead"].includes(this.state); }
   get style() {
     if (this.leapt) return "leap";
     if (this.state === "dive" || this.state === "prone") return "dive";
@@ -97,11 +97,15 @@ export class Player {
     this.g.on.hurt(amount, from);
     if (this.health <= 0) this.die(from);
   }
+  /** An officer has hold of you. */
+  hold() { this.vel.set(0, 0, 0); this.set("held"); this.g.slow.end(); }
+  held(dt) { this.vel.x = this.vel.z = 0; this.glide(dt); }
   die(from) {
-    this.health = 0;
+    if (!this.busted) this.health = 0;
     if (this.target) { this.target.release(); this.target = null; }
     this.set("dead");
     if (this.car) { this.car.driver = null; this.g.slow.end(); return this.g.on.playerDown(); } // the car rolls to a stop
+    if (this.busted) { this.vel.set(0, 0, 0); this.g.slow.end(); return this.g.on.playerDown(); }
     this.setLow(true);
     const d = from ? new THREE.Vector3().subVectors(this.pos, from).setY(0).normalize() : new THREE.Vector3();
     this.vel.set(d.x * 5, 4, d.z * 5);
@@ -413,8 +417,15 @@ export class Player {
         best.hit(T.melee.damage[this.punch], { x: dx / d, z: dz / d }, third ? 7 : 3, "melee", third);
         this.g.on.punch(best.pos, third);
       } else this.g.on.swing();
-    } else this.g.on.swing();
+    } else if (!this.slap()) this.g.on.swing();
     return false; // stays in the move state
+  }
+  /** Nobody to fight: the punch may still land on a bystander. */
+  slap() {
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const c = this.g.crowd.list.find((c) => { const x = c.pos.x - this.pos.x, z = c.pos.z - this.pos.z, d = Math.hypot(x, z); return d < T.melee.range && c.state !== "hurt" && Math.abs(c.pos.y - this.pos.y) < 1 && (x * fx + z * fz) / (d || 1) > 0.5; });
+    if (!c) return false;
+    this.g.crowd.punched(c, { x: fx, z: fz }); this.g.on.punch(c.pos, false); return true;
   }
   takedown(dt) {
     const e = this.target;
@@ -454,11 +465,12 @@ export class Player {
   tryEnter() {
     const v = this.nearCar();
     if (!v) return false;
+    if (!v.keep && v !== this.g.mine && v.credit <= 0) this.g.law.crime(v.driver ? "carjack" : "theft", v.pos);
     if (v.driver && v.driver !== "player") { // out you come
       v.driver.lost(); v.driver = null;
       this.g.crowd.pulledOut(v);
     }
-    v.setRail(false); v.credit = T.driving.credit;
+    v.unit = null; v.setRail(false); v.credit = T.driving.credit;
     this.entering = v; this.from = this.pos.clone();
     this.vel.set(0, 0, 0); this.set("enter"); this.g.on.door();
     return true;
@@ -573,7 +585,8 @@ export class Player {
       case "takedown": pose = this.t < T.takedown.hitAt - 0.12 ? { ...POSES.crouch, lift: -0.2, tY: -0.9 } : this.t < T.takedown.hitAt + 0.25 ? POSES.punch[2] : pose; rate = 26; break;
       case "enter": pose = POSES.crouch; break;
       case "drive": pose = this.car.k.bike ? POSES.straddle : POSES.sit; break;
-      case "dead": pose = this.car ? { ...POSES.sit, tP: -0.7, hP: -0.5, aLx: 0.3, aRx: 0.3 } : { ...POSES.limp, lift: -0.72, pitch: 1.5 }; rate = 9; break;
+      case "held": pose = { ...POSES.stunned(this.time * 2), aLx: -0.9, aRx: -0.9, aLz: 0, aRz: 0, eL: 0.9, eR: 0.9 }; break;
+      case "dead": if (this.busted && !this.car) { pose = { lift: -0.42, lLx: 0.2, kL: -1.75, lRx: 0.2, kR: -1.75, aLz: 2.5, aRz: 2.5, eL: 0.9, eR: 0.9 }; rate = 9; break; } pose = this.car ? { ...POSES.sit, tP: -0.7, hP: -0.5, aLx: 0.3, aRx: 0.3 } : { ...POSES.limp, lift: -0.72, pitch: 1.5 }; rate = 9; break;
     }
     f.pose(pose, rate, dt);
     f.gun = W.current === "fists" || this.state === "mantle" ? "none" : W.current;

@@ -18,7 +18,7 @@ export class Vehicle {
     this.pos = new THREE.Vector3(); this.prev = new THREE.Vector3(); this.view = new THREE.Vector3();
     this.rot = new THREE.Quaternion(); this.prevRot = new THREE.Quaternion(); this.viewRot = new THREE.Quaternion();
     this.vel = new THREE.Vector3(); this.fwd = new THREE.Vector3(0, 0, -1); this.right = new THREE.Vector3(1, 0, 0); this.up = new THREE.Vector3(0, 1, 0);
-    this.driver = null; this.health = 100; this.burn = -1; this.wreck = 0; this.credit = 0; this.rollOn = 0;
+    this.driver = null; this.unit = null; this.police = type === "cruiser" || type === "van"; this.health = 100; this.burn = -1; this.wreck = 0; this.credit = 0; this.rollOn = 0;
     this.throttle = 0; this.steer = 0; this.turn = 0; this.hand = false; this.skid = 0;
     this.spin = 0; this.lean = 0; this.stuck = 0; this.still = 0; this.asleep = false; this.rail = false; this.air = 0; this.born = 0;
     this.place(at.x, at.z, at.yaw);
@@ -125,17 +125,18 @@ export class Vehicle {
   }
   damage(n, byPlayer = false) {
     if (this.wreck || n <= 0) return;
-    if (byPlayer) this.credit = Math.max(this.credit, D.credit);
+    if (byPlayer) { this.credit = Math.max(this.credit, D.credit); if (this.police && this.driver && this.driver !== "player") this.g.law.crime("assault", this.pos, this.driver); }
     this.health = Math.max(0, this.health - n / this.k.armour);
     if (!this.health && this.burn < 0) { this.burn = D.burn; this.g.on.fire(this); }
   }
   explode() {
     if (this.wreck) return;
     this.wreck = 0.001; this.health = 0; this.burn = 0;
-    const d = this.driver; this.driver = null;
+    const d = this.driver, crew = d?.crew || 0; this.driver = null;
     if (d && d !== "player") d.lost?.();
     if (d === "player") this.g.player.blownOut(this);
     this.g.explosion(this.pos, this.credit > 0 || d === "player", this);
+    if (crew && this.credit > 0) this.g.law.crime("cop", this.pos);
     if (!this.rail) { this.body.applyImpulse({ x: 0, y: this.k.mass * 7, z: 0 }, true); this.body.setAngvel({ x: 2.5, y: 1, z: 2 }, true); this.asleep = false; }
   }
 
@@ -160,11 +161,11 @@ export class Vehicle {
       who.shift(out.x, out.z);
     };
     for (const t of g.thugs) if (!t.dead) meet(t, T.thug.radius, t.height, (n, v) => {
-      if (t.rammed > 0) return false;
+      if (t.rammed > 0 || t.cop && this.unit) return false; // police don't run over their own
       t.rammed = 0.5;
       return t.hit(v * D.ramDamage, a.copy(this.vel).addScaledVector(b.set(n.x, 0, n.z), 3).normalize(), Math.min(15, 4 + v * 0.5), this.credit > 0 || this.driver === "player" ? "ram" : null);
     });
-    for (const c of g.crowd.list) if (c.near) meet(c, 0.3, 1.7, (n, v) => { g.crowd.down(c, this.vel, Math.min(14, 4 + v * 0.45), this.driver === "player" || this.credit > 0); return true; });
+    for (const c of g.crowd.list) if (c.near) meet(c, 0.3, 1.7, (n, v) => { if (this.unit) return false; g.crowd.down(c, this.vel, Math.min(14, 4 + v * 0.45), this.driver === "player" || this.credit > 0); return true; });
     const p = g.player;
     if (!p.car && !p.dead && !p.leapt && p.state !== "enter") meet(p, T.player.radius, p.height, (n, v) => {
       if (p.struck > 0) return false;

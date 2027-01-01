@@ -60,6 +60,13 @@ export class Menu {
     this.button(row, S.again, () => this.g.start(this.g.kind), "first");
     this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
   }
+  /** Town only: what it cost, then back on the street. */
+  busted(arrested, cash) {
+    const c = this.screen("down", arrested ? S.law.busted : S.down);
+    el("p", "sub", `${S.law.lost(cash)} ${arrested ? S.law.bustedBody : S.law.downBody}`, c);
+    const row = el("div", "row", undefined, c);
+    this.button(row, S.law.on, () => this.g.wake(), "first"); this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
+  }
   perf() {
     const c = this.screen("perf", S.perf.title);
     el("p", "sub", S.perf.note, c);

@@ -5,7 +5,7 @@ import { view } from "../core/util.js";
 import { el } from "./hud.js";
 
 const SCALE = 3; // picture points per metre
-const COLORS = { player: "#fff", goal: "#ffc247", enemy: "#ff5a36", shop: "#8ff3e6", home: "#ffc247", place: "#ffe9bf" };
+const COLORS = { player: "#fff", goal: "#ffc247", enemy: "#ff5a36", shop: "#8ff3e6", home: "#ffc247", police: "#4aa3ff", place: "#ffe9bf" };
 let sheet = null, small = null;
 
 /** The town from above, drawn once. */
@@ -38,6 +38,7 @@ function mark(c, kind, x, y, r) {
   else if (kind === "enemy") { c.moveTo(-r, -r * 0.8); c.lineTo(r, -r * 0.8); c.lineTo(0, r); c.closePath(); }
   else if (kind === "shop") c.rect(-r * 0.85, -r * 0.85, r * 1.7, r * 1.7);
   else if (kind === "home") { c.moveTo(0, -r * 1.25); c.lineTo(r * 1.15, -r * 0.1); c.lineTo(r * 0.8, -r * 0.1); c.lineTo(r * 0.8, r); c.lineTo(-r * 0.8, r); c.lineTo(-r * 0.8, -r * 0.1); c.lineTo(-r * 1.15, -r * 0.1); c.closePath(); }
+  else if (kind === "police") { c.moveTo(-r * 0.9, -r); c.lineTo(r * 0.9, -r); c.lineTo(r * 0.9, r * 0.2); c.lineTo(0, r * 1.15); c.lineTo(-r * 0.9, r * 0.2); c.closePath(); }
   else c.arc(0, 0, r * 0.75, 0, 7);
   c.stroke(); c.fill(); c.restore();
 }
@@ -45,6 +46,10 @@ function arrow(c, x, y, yaw, r) {
   c.save(); c.translate(x, y); c.rotate(-yaw); c.beginPath(); c.moveTo(0, -r * 1.4); c.lineTo(r, r); c.lineTo(0, r * 0.45); c.lineTo(-r, r); c.closePath();
   c.fillStyle = COLORS.player; c.strokeStyle = "#2a120b"; c.lineWidth = r * 0.35; c.stroke(); c.fill(); c.restore();
 }
+/** The search area, while the police look for you. */
+function area(c, law, [x, y], r) { if (!law.searching) return; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = "rgba(74,163,255,.28)"; c.fill(); c.strokeStyle = COLORS.police; c.lineWidth = Math.max(2, r * 0.02); c.stroke(); }
+/** Everyone in uniform: on foot, in cars and in the air. */
+function* force(g) { for (const t of g.thugs) if (t.cop && !t.dead) yield [t.pos, 0.7]; for (const u of g.law.units) if (u.manned) yield [u.pos, 1]; for (const v of g.vehicles) if (v.police && !v.unit && v.driver && v.driver !== "player") yield [v.pos, 0.9]; if (g.law.heli) yield [g.law.heli.pos, 1.3]; }
 const kindOf = (p) => (p.id === "safehouse" ? "home" : p.shop ? "shop" : "place");
 function line(c, points, width) {
   if (!points || points.length < 2) return;
@@ -79,9 +84,12 @@ export class MiniMap {
     c.drawImage(thumb(), -SIZE, -SIZE, 2 * SIZE, 2 * SIZE);
     line(c, this.path, 3.2);
     c.setTransform(1, 0, 0, 1, px / 2, px / 2);
-    const r = 5 * dpr, rim = px / 2 - r * 1.7;
-    for (const q of TOWN.places) { const [a, b] = at(q); if (Math.hypot(a, b) < rim) mark(c, kindOf(q), a, b, r); else if (q.id === "safehouse") { const l = Math.hypot(a, b); mark(c, "home", a / l * rim, b / l * rim, r * 0.8); } }
-    for (const t of g.thugs) if (!t.dead) { const [a, b] = at(t.pos), l = Math.hypot(a, b), s = Math.min(1, rim / (l || 1)); mark(c, "enemy", a * s, b * s, r * 0.8); }
+    const r = 5 * dpr, rim = px / 2 - r * 1.7, law = g.law;
+    area(c, law, at(law.known), law.radius * k);
+    for (const q of TOWN.places) { c.globalAlpha = law.closed && (q.shop || q.id === "safehouse") ? 0.35 : 1; const [a, b] = at(q); if (Math.hypot(a, b) < rim) mark(c, kindOf(q), a, b, r); else if (q.id === "safehouse") { const l = Math.hypot(a, b); mark(c, "home", a / l * rim, b / l * rim, r * 0.8); } }
+    c.globalAlpha = 1;
+    for (const [o, n] of force(g)) { const [a, b] = at(o), l = Math.hypot(a, b); if (l < rim || law.stars) { const s = Math.min(1, rim / (l || 1)); mark(c, "police", a * s, b * s, r * n); } }
+    for (const t of g.thugs) if (!t.dead && !t.cop) { const [a, b] = at(t.pos), l = Math.hypot(a, b), s = Math.min(1, rim / (l || 1)); mark(c, "enemy", a * s, b * s, r * 0.8); }
     if (goal) { const [a, b] = at(goal), l = Math.hypot(a, b), s = Math.min(1, rim / (l || 1)); mark(c, "goal", a * s, b * s, r * 1.15); }
     arrow(c, 0, 0, (p.car ? p.car.yaw : p.viewYaw) - yaw, r * 1.1);
   }
@@ -97,8 +105,11 @@ export function fullMap(g, box, changed) {
     c.setTransform(k, 0, 0, k, px / 2, px / 2); line(c, g.hud.map.path, 3); c.setTransform(1, 0, 0, 1, 0, 0);
     const r = px / 75;
     c.font = `${Math.round(px / 34)}px Haettenschweiler, "Arial Narrow Bold", Impact, sans-serif`; c.textAlign = "center"; c.lineWidth = px / 130; c.strokeStyle = "#2a120b"; c.lineJoin = "round";
-    for (const q of TOWN.places) { const [x, y] = at(q), t = S.map.places[q.id]; mark(c, kindOf(q), x, y, r); c.lineWidth = px / 130; c.strokeStyle = "#2a120b"; const ty = y + r * (q.below ? 3.2 : -1.7); c.strokeText(t, x, ty); c.fillStyle = "#ffe9bf"; c.fillText(t, x, ty); }
-    for (const t of g.thugs) if (!t.dead) mark(c, "enemy", ...at(t.pos), r * 0.8);
+    area(c, g.law, at(g.law.known), g.law.radius * k);
+    for (const q of TOWN.places) { const [x, y] = at(q), t = S.map.places[q.id]; c.globalAlpha = g.law.closed && (q.shop || q.id === "safehouse") ? 0.4 : 1; mark(c, kindOf(q), x, y, r); c.lineWidth = px / 130; c.strokeStyle = "#2a120b"; const ty = y + r * (q.below ? 3.2 : -1.7); c.strokeText(t, x, ty); c.fillStyle = "#ffe9bf"; c.fillText(t, x, ty); }
+    c.globalAlpha = 1;
+    for (const t of g.thugs) if (!t.dead && !t.cop) mark(c, "enemy", ...at(t.pos), r * 0.8);
+    for (const [o, n] of force(g)) mark(c, "police", ...at(o), r * n);
     const goal = g.hud.map.goal; if (goal) mark(c, "goal", ...at(goal), r * 1.4);
     arrow(c, ...at(g.player.pos), g.player.car ? g.player.car.yaw : g.player.yaw, r * 1.3);
   };

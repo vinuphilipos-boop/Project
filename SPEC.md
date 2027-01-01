@@ -2,7 +2,7 @@
 
 A browser-based, open-world, third-person action game. The player shoots, dives, wall-runs and drives through a sun-baked border town to win back the family cantina. It is inspired by the stunt gunplay of *Total Overdose* and the free-roaming chaos of *GTA*, with an original world, characters, names, music and art.
 
-**Status:** agreed in interview. Stages 1 to 4 are built in `loco-sol/`. Stage 2 passes once its performance test holds on a real budget Android. Items marked **[A]** are assumptions made while writing, not choices the owner made. Change them freely. All numbers are starting values for tuning unless listed in section 2.
+**Status:** agreed in interview. Stages 1 to 5 are built in `loco-sol/`. Stage 2 passes once its performance test holds on a real budget Android. Items marked **[A]** are assumptions made while writing, not choices the owner made. Change them freely. All numbers are starting values for tuning unless listed in section 2.
 
 ---
 
