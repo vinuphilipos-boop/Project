@@ -1,0 +1,88 @@
+import { el } from "./hud.js";
+import { S } from "../data/strings.js";
+import { settings } from "../core/settings.js";
+
+const LOOK = 0.0052;
+
+/** Left thumb moves, right thumb looks, buttons do the rest. */
+export class Touch {
+  constructor(game, root) {
+    this.g = game;
+    this.root = el("div", "touch", undefined, root);
+    this.stick = el("div", "stick", undefined, this.root); this.knob = el("i", "", undefined, this.stick);
+    this.pad = el("div", "pad", undefined, this.root);
+    this.buttons = {};
+    for (const [name, label] of [["fire", S.btn.fire], ["jump", S.btn.jump], ["dive", S.btn.dive], ["roll", S.btn.roll], ["melee", S.punch], ["next", S.btn.weapon]])
+      this.button(name, label);
+    this.pauseBtn = el("button", "b pause", undefined, this.root);
+    this.pauseBtn.setAttribute("aria-label", S.btn.pause);
+    this.pauseBtn.addEventListener("click", () => game.pause());
+    this.move = null; this.looks = new Map();
+    this.root.addEventListener("pointerdown", (e) => this.down(e));
+    addEventListener("pointermove", (e) => this.moved(e), { passive: true });
+    for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => this.up(e));
+    this.layout();
+  }
+  button(name, label) {
+    const b = el("button", `b ${name}`, label, this.pad);
+    b.dataset.a = name; b.tabIndex = -1;
+    this.buttons[name] = b;
+  }
+  context(on) {
+    this.buttons.melee.textContent = on ? S.takedown : S.punch;
+    this.buttons.melee.classList.toggle("hot", on);
+  }
+  layout() {
+    this.root.style.setProperty("--size", settings.size);
+    this.root.classList.toggle("mirror", settings.mirror);
+  }
+  down(e) {
+    if (this.g.mode !== "play" || e.target === this.pauseBtn) return;
+    e.preventDefault();
+    const a = e.target.closest?.(".b")?.dataset.a;
+    if (a) {
+      this.g.input.press(a);
+      e.target.closest(".b").classList.add("on");
+      // Every button can also be dragged to look, so firing never locks the camera
+      this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, a });
+      return;
+    }
+    const left = e.clientX < innerWidth * 0.42;
+    if (left !== settings.mirror && !this.move) {
+      this.move = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+      this.stick.classList.add("on"); this.knob.style.transform = "";
+    } else this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  moved(e) {
+    const I = this.g.input;
+    if (this.move?.id === e.pointerId) {
+      const R = 52 * settings.size;
+      let x = e.clientX - this.move.x, y = e.clientY - this.move.y;
+      const l = Math.hypot(x, y);
+      if (l > R) { x *= R / l; y *= R / l; }
+      this.knob.style.transform = `translate(${x}px, ${y}px)`;
+      const k = l < 8 ? 0 : 1;
+      I.stick.x = x / R * k; I.stick.y = -y / R * k;
+      I.stick.sprint = l > R * 0.94;
+      this.stick.classList.toggle("sprint", I.stick.sprint);
+      return;
+    }
+    const d = this.looks.get(e.pointerId);
+    if (!d) return;
+    I.lookX += (e.clientX - d.x) * LOOK * settings.sens; I.lookY += (e.clientY - d.y) * LOOK * settings.sens;
+    d.x = e.clientX; d.y = e.clientY;
+  }
+  up(e) {
+    const I = this.g.input;
+    if (this.move?.id === e.pointerId) { this.move = null; I.stick.x = I.stick.y = 0; I.stick.sprint = false; this.stick.classList.remove("on", "sprint"); return; }
+    const d = this.looks.get(e.pointerId);
+    if (!d) return;
+    this.looks.delete(e.pointerId);
+    if (d.a && ![...this.looks.values()].some((o) => o.a === d.a)) { I.release(d.a); this.buttons[d.a].classList.remove("on"); }
+  }
+  clear() {
+    this.move = null; this.looks.clear(); this.stick.classList.remove("on", "sprint");
+    for (const b of Object.values(this.buttons)) b.classList.remove("on");
+  }
+}

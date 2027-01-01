@@ -10,6 +10,9 @@
 >
 > And [Goals](goals/README.md): long-term personal and professional goals with milestones, and daily, weekly,
 > monthly and quarterly actions, published at https://vinuphilipos-boop.github.io/Project/goals/
+>
+> And [Loco Sol](loco-sol/README.md): a stunt-action game in the making, published at
+> https://vinuphilipos-boop.github.io/Project/loco-sol/
 
 # Eisenhower Box
 

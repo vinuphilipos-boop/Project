@@ -1,0 +1,69 @@
+import { settings } from "../core/settings.js";
+
+/** All sound is synthesized. Starts on the first tap or key, as browsers require. */
+class Sound {
+  constructor() { this.ctx = null; this.rate = 1; this.last = {}; }
+  start() {
+    try {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.out = this.ctx.createGain();
+        const squash = this.ctx.createDynamicsCompressor();
+        this.out.connect(squash).connect(this.ctx.destination);
+        const n = this.ctx.sampleRate;
+        this.noise = this.ctx.createBuffer(1, n, n);
+        const d = this.noise.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      }
+      this.volume();
+      this.ctx.resume()?.catch?.(() => {});
+    } catch { this.ctx = null; /* the game plays on in silence */ }
+  }
+  stop() { this.ctx?.suspend?.().catch?.(() => {}); }
+  volume() { if (this.ctx) this.out.gain.value = settings.volume; }
+
+  hiss(len, freq, gain, { type = "lowpass", to = freq * 0.3, q = 0.7, at = 0 } = {}) {
+    const c = this.ctx; if (!c || c.state !== "running") return;
+    const t = c.currentTime + at, k = this.rate, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.playbackRate.value = k; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(freq * k, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, to * k), t + len / k);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len / k);
+    s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 0.5, len / k + 0.05);
+  }
+  tone(len, from, to, gain, { type = "sine", at = 0, pitch = this.rate } = {}) {
+    const c = this.ctx; if (!c || c.state !== "running") return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(from * pitch, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to * pitch), t + len);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + len + 0.02);
+  }
+  /** Stops the same sound stacking up within a few milliseconds. */
+  once(name, gap = 0.04) {
+    const now = performance.now() / 1000;
+    if (now - (this.last[name] || -9) < gap) return false;
+    this.last[name] = now; return true;
+  }
+
+  pistols() { this.hiss(0.16, 5200, 0.5); this.tone(0.1, 320, 60, 0.45, { type: "triangle" }); }
+  shotgun() { this.hiss(0.38, 3600, 0.95); this.tone(0.24, 190, 35, 0.8, { type: "triangle" }); this.hiss(0.06, 2500, 0.2, { type: "bandpass", at: 0.34 }); this.hiss(0.06, 1700, 0.2, { type: "bandpass", at: 0.46 }); }
+  enemy() { if (this.once("enemy")) { this.hiss(0.14, 2400, 0.25); this.tone(0.08, 210, 60, 0.2, { type: "triangle" }); } }
+  hit() { if (this.once("hit")) this.tone(0.07, 900, 500, 0.16, { type: "square" }); }
+  ko() { this.tone(0.3, 240, 50, 0.4, { type: "triangle" }); this.hiss(0.2, 900, 0.3); }
+  punch(big) { this.hiss(0.1, big ? 900 : 1400, 0.6); this.tone(0.14, big ? 150 : 210, 45, 0.6); }
+  swing() { this.hiss(0.14, 900, 0.14, { type: "bandpass", to: 2200 }); }
+  jump() { this.hiss(0.1, 700, 0.1, { type: "bandpass", to: 1300 }); }
+  dive() { this.hiss(0.4, 400, 0.3, { type: "bandpass", to: 1900 }); }
+  land(f) { this.hiss(0.16, 500, Math.min(0.6, 0.15 + f * 0.06)); }
+  hurt() { if (this.once("hurt", 0.08)) { this.tone(0.16, 170, 80, 0.45, { type: "sawtooth" }); } }
+  reload() { this.hiss(0.05, 3000, 0.22, { type: "bandpass" }); this.hiss(0.05, 2200, 0.26, { type: "bandpass", at: 0.28 }); }
+  warn() { if (this.once("warn", 0.15)) { this.tone(0.07, 1250, 1250, 0.13, { type: "square", pitch: 1 }); this.tone(0.07, 1600, 1600, 0.13, { type: "square", at: 0.09, pitch: 1 }); } }
+  slow(on) { this.tone(0.5, on ? 420 : 110, on ? 70 : 380, 0.28, { pitch: 1 }); }
+  act(mult) { // climbs a scale as the multiplier grows
+    const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(mult, 10) - 1] / 12);
+    this.tone(0.22, f, f, 0.16, { type: "triangle", pitch: 1 }); this.tone(0.25, f * 1.5, f * 1.5, 0.08, { type: "triangle", at: 0.05, pitch: 1 });
+  }
+  cash() { for (let i = 0; i < 3; i++) this.tone(0.12, 1046 * (1 + i * 0.25), 1046 * (1 + i * 0.25), 0.12, { at: i * 0.05, pitch: 1 }); }
+  lost() { this.tone(0.4, 300, 110, 0.22, { type: "sawtooth", pitch: 1 }); }
+  down() { this.tone(1.1, 220, 45, 0.5, { type: "sawtooth", pitch: 1 }); }
+}
+export const sound = new Sound();

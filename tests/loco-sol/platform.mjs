@@ -1,0 +1,68 @@
+import { open, check, finish } from "./lib.mjs";
+let r;
+{ // Desktop, using real input and the real loop
+  const { page, errors, close } = await open();
+  await page.click("text=Fight the waves");
+  await page.waitForFunction(() => g.mode === "play", null, { timeout: 8000 }).catch(() => {});
+  check("starting captures the mouse and plays", await page.evaluate(() => g.mode === "play" && (!!document.pointerLockElement || g.freeMouse)), await page.evaluate(() => g.mode));
+  await page.keyboard.down("KeyW"); await page.waitForTimeout(700);
+  check("W moves the player", await page.evaluate(() => g.player.pos.z < 9.2));
+  await page.evaluate(() => dispatchEvent(new Event("blur")));
+  r = await page.evaluate(async () => { const z = g.player.pos.z; await new Promise((f) => setTimeout(f, 400)); return [g.mode, g.input.held.size, g.player.pos.z === z]; });
+  check("losing focus pauses, releases keys and stops time", r[0] === "paused" && r[1] === 0 && r[2], r);
+  await page.keyboard.up("KeyW");
+  await page.waitForTimeout(1500);
+  await page.click("text=Resume"); await page.waitForFunction(() => g.mode === "play", null, { timeout: 5000 }).catch(() => {});
+  check("resume works", await page.evaluate(() => g.mode === "play"));
+  await page.evaluate(() => { document.exitPointerLock(); if (g.freeMouse) g.pause(); }); await page.waitForTimeout(300);
+  check("losing the mouse pauses", await page.evaluate(() => g.mode === "paused"));
+  await page.evaluate(() => { g.mode = "title"; g.menu.title(); g.lockFails = 0; g.escAt = -9999; g.freeMouse = false; g.canvas.requestPointerLock = () => Promise.reject(new Error("no")); });
+  await page.click("text=Practice moves"); await page.waitForTimeout(400);
+  check("if the mouse can never be captured the game still starts", await page.evaluate(() => g.mode === "play" && g.freeMouse));
+  await page.evaluate(() => { begin(); g.player.hurt(999, null, true); adv(3); });
+  check("dying leads to a try-again screen", await page.isVisible("text=Try again") && await page.evaluate(() => g.mode === "over"));
+  check("no errors on desktop", !errors.length, errors.join("\n"));
+  await close();
+}
+{ // Phone
+  const { page, ctx, errors, close } = await open({ phone: true });
+  await page.tap("text=Practice moves"); await page.waitForTimeout(300);
+  check("a tap starts the game with touch controls", await page.evaluate(() => g.mode === "play" && g.input.touch) && await page.isVisible(".b.fire"));
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, ...pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([id, x, y]) => ({ id, x, y })) });
+  const box = async (s) => { const b = await page.locator(s).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const [fx, fy] = await box(".b.fire");
+  await touch("touchStart", [1, 150, 250]); await touch("touchMove", [1, 150, 180]);
+  check("pushing the stick to the edge sprints", await page.evaluate(() => g.input.stick.y > 0.95 && g.input.stick.sprint));
+  await touch("touchStart", [1, 150, 180], [2, fx, fy]);
+  const yaw = await page.evaluate(() => g.cam.yaw);
+  await touch("touchMove", [1, 150, 180], [2, fx - 60, fy]); await page.waitForTimeout(250);
+  r = await page.evaluate(() => [g.input.is("fire"), g.input.stick.sprint, g.cam.yaw]);
+  check("fire, drag to look and run all at once", r[0] && r[1] && r[2] > yaw + 0.1, [yaw, ...r]);
+  await touch("touchEnd");
+  check("lifting both thumbs releases everything", await page.evaluate(() => !g.input.held.size && !g.input.stick.y));
+  r = await page.evaluate(() => {
+    const all = [...document.querySelectorAll(".touch .b")].map((b) => [b.className, b.getBoundingClientRect()]), out = [];
+    for (const [n, a] of all) { if (a.width < 48 || a.height < 48) out.push(`${n} is ${a.width}`); if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${n} off screen`);
+      for (const [m, b] of all) if (m > n && Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) < (a.width + b.width) / 2) out.push(`${n} / ${m} overlap`); }
+    return out;
+  });
+  check("buttons are 48 px or more, on screen and apart", !r.length, r);
+  r = await page.evaluate(() => { begin(); at(0, 0.02, 10, 0); const t = thug(2, 2); adv(0.2); const l = g.weapons.locks[0] === t; hold("fire"); adv(1.5); free(); return [l, t.dead]; });
+  check("auto-aim locks and hits without precise aiming", r[0] && r[1], r);
+  await page.evaluate(() => { g.manual = false; });
+  await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200);
+  check("turning to portrait pauses and asks to rotate", await page.isVisible(".rotate") && await page.evaluate(() => g.mode === "paused"));
+  await page.setViewportSize({ width: 740, height: 360 }); await page.tap("text=Resume"); await page.waitForTimeout(200);
+  check("and carries on afterwards", await page.evaluate(() => g.mode === "play"));
+  check("no errors on a phone", !errors.length, errors.join("\n"));
+  await close();
+}
+{ // Damaged settings
+  const { page, errors, close } = await open({ storage: { "loco-sol-settings": '{"sens":"fast","volume":99,"difficulty":"constructor","mirror":true}' } });
+  r = await page.evaluate(() => [__loco.settings.sens, __loco.settings.volume, __loco.settings.difficulty, __loco.settings.mirror]);
+  check("damaged settings fall back to defaults, good ones are kept", JSON.stringify(r) === '[1,0.7,"normal",true]', r);
+  check("no errors with damaged settings", !errors.length, errors.join("\n"));
+  await close();
+}
+finish();
