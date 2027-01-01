@@ -12,7 +12,7 @@ const K = T.traffic, UP = new THREE.Vector3(0, 1, 0);
 export class Driver {
   constructor(game, car, lane, t = 0) {
     this.g = game; this.car = car; this.lane = lane; this.last = lane.from;
-    this.way = [{ ...lane.to, stop: lane.b }];
+    this.way = [{ ...lane.to, stop: lane.b, fast: lane.fast }];
     this.panic = 0; this.blocked = 0; this.reverse = 0; this.pace = 0.85 + rnd() * 0.3;
   }
   lost() { for (const w of this.way) if ((w.free || w.stop)?.owner === this) (w.free || w.stop).owner = null; }
@@ -21,7 +21,7 @@ export class Driver {
   plan() {
     while (this.way.length < 3) {
       const next = pick(exits(this.lane));
-      this.way.push({ ...next.from, free: this.lane.b, yaw: next.yaw, turn: Math.abs(wrapAngle(next.yaw - this.lane.yaw)) > 0.5 }, { ...next.to, stop: next.b });
+      this.way.push({ ...next.from, free: this.lane.b, yaw: next.yaw, turn: Math.abs(wrapAngle(next.yaw - this.lane.yaw)) > 0.5 }, { ...next.to, stop: next.b, fast: next.fast });
       this.lane = next;
     }
   }
@@ -38,12 +38,12 @@ export class Driver {
       const r = nearestRoad(c.pos); this.lost(); this.lane = r.lane; this.last = r.lane.from; this.way = [{ ...r.lane.to, stop: r.lane.b }]; this.plan(); to = this.way[0];
     }
     this.panic = Math.max(0, this.panic - dt);
-    let want = (this.panic ? K.panicSpeed : K.speed) * this.pace;
+    let want = (this.panic ? K.panicSpeed : to.fast ? K.highway : K.speed) * this.pace;
     if (to.turn) want = Math.min(want, 5.5);
     if (to.stop) {
       const turning = this.way[1].turn;
-      if (turning) want = Math.min(want, 5.5 + Math.max(0, left - 3) * 0.55);
-      if (left < 13 && !this.mayPass(to.stop)) want = Math.min(want, Math.max(0, left - 1.5) * 0.7);
+      if (turning) want = Math.min(want, 5.5 + Math.max(0, left - 3) * (to.fast ? 0.35 : 0.55));
+      if (left < (to.fast ? 22 : 13) && !this.mayPass(to.stop)) want = Math.min(want, Math.max(0, left - 1.5) * 0.7);
     }
     const gap = this.gap(v);
     want = Math.min(want, Math.max(0, gap - 2.2) * 0.9);
@@ -129,22 +129,22 @@ export class Traffic {
     for (const v of [...g.vehicles]) {
       if (v === g.player.car || v === g.player.entering && g.player.state === "enter") continue;
       const hidden = !g.inView(v.pos.x, v.pos.z), far = away(v);
-      if (v.wreck > T.driving.wreckLife && (hidden || far > 60) || v === g.mine && far > 150 && hidden || v !== g.mine && !v.keep && !v.driver && v.credit <= 0 && far > 150 && hidden) this.remove(v);
+      if (v.driver && far > K.drop && hidden || v.wreck > T.driving.wreckLife && (hidden || far > 60) || v === g.mine && far > 150 && hidden || v !== g.mine && !v.keep && !v.driver && v.credit <= 0 && far > 150 && hidden) this.remove(v);
     }
     const spare = (list, n) => { for (const v of list) { if (n <= 0) break; if (!g.inView(v.pos.x, v.pos.z)) { this.remove(v); n--; } } };
     const parked = g.vehicles.filter((v) => !v.driver && !v.wreck && v !== g.mine && !v.keep && v.credit <= 0);
     if (g.streets) { spare(this.drivers.map((d) => d.car), this.drivers.length - want.traffic); spare(parked, parked.length - want.parked); }
-    for (let i = this.drivers.length, tries = 0; i < want.traffic && tries < 30; tries++) {
+    for (let i = this.drivers.length, tries = 0; i < want.traffic && tries < 60; tries++) {
       const l = pick(lanes), t = 0.15 + rnd() * 0.6, at = { x: l.from.x + (l.to.x - l.from.x) * t, z: l.from.z + (l.to.z - l.from.z) * t, yaw: l.yaw };
       const d = Math.hypot(at.x - p.x, at.z - p.z);
-      if (!this.free(at, 11) || d < 25 || !first && !this.hidden(at)) continue;
+      if (d < 25 || d > K.stock || !this.free(at, 11) || !first && !this.hidden(at)) continue;
       const v = this.add(rnd() < 0.7 ? "sedan" : "pickup", at), a = new Driver(g, v, l);
       v.driver = a; this.drivers.push(a); i++;
       if (d > K.far) v.setRail(true);
     }
-    for (let i = parked.length, tries = 0; i < want.parked && tries < 30; tries++) {
+    for (let i = parked.length, tries = 0; i < want.parked && tries < 60; tries++) {
       const at = pick(parking);
-      if (!this.free(at) || !first && !this.hidden(at)) continue;
+      if (Math.hypot(at.x - p.x, at.z - p.z) > 120 || !this.free(at) || !first && !this.hidden(at)) continue;
       const r = rnd(); this.add(r < 0.5 ? "sedan" : r < 0.78 ? "pickup" : "bike", rnd() < 0.2 ? { ...at, yaw: at.yaw + Math.PI } : at); i++;
     }
   }

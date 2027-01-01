@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { S } from "../data/strings.js";
 import { T } from "../data/tuning.js";
 import { settings } from "../core/settings.js";
+import { MiniMap } from "./map.js";
 
 export const el = (tag, cls, text, parent) => {
   const e = document.createElement(tag);
@@ -17,7 +18,7 @@ const v = new THREE.Vector3();
 export class Hud {
   constructor(game, root) {
     this.g = game; this.seen = {};
-    this.hurtEl = el("div", "hurt", undefined, root); this.slowEl = el("div", "slowfx", undefined, root);
+    this.hurtEl = el("div", "hurt", undefined, root); this.slowEl = el("div", "slowfx", undefined, root); this.dustEl = el("div", "dust", undefined, root);
     this.root = el("div", "hud", undefined, root);
     const bars = el("div", "bars", undefined, this.root);
     const bar = (cls, label) => {
@@ -45,6 +46,7 @@ export class Hud {
     this.arrows = [0, 1, 2, 3].map(() => el("div", "arrow", undefined, this.root));
     this.speedo = el("div", "speedo", undefined, this.root); this.kmh = el("b", "", "0", this.speedo); el("span", "", S.kmh, this.speedo);
     this.hull = el("i", "", undefined, el("div", "track", undefined, this.speedo));
+    this.map = new MiniMap(game, this.root);
     this.fps = el("div", "fps", "", this.root);
     this.tip = el("div", "tip", "", this.root);
     this.list = el("ul", "moves", undefined, this.root);
@@ -53,7 +55,7 @@ export class Hud {
   reset() {
     this.hurtT = 0; this.sayT = 0; this.acts.replaceChildren(); this.say.textContent = "";
     this.done = new Set(); this.fromT = 0;
-    this.list.hidden = !this.g.practice;
+    this.list.hidden = !this.g.practice; this.map.el.hidden = !!this.g.practice;
     this.list.replaceChildren();
     if (this.g.practice) for (const k in S.moves) {
       const li = el("li", "", undefined, this.list); li.dataset.k = k;
@@ -93,6 +95,8 @@ export class Hud {
     const g = this.g, p = g.player, w = g.weapons, c = g.combo;
     this.set("hp", Math.ceil(p.health), (n) => { this.health.fill.style.transform = `scaleX(${n / T.player.health})`; this.health.num.textContent = n; this.health.b.classList.toggle("low", n <= 30); this.health.b.setAttribute("aria-label", `${S.health} ${n}`); });
     this.set("sm", Math.round(g.slow.meter * 20), (n) => { this.slow.fill.style.transform = `scaleX(${n / 20 / T.slowmo.meter})`; });
+    if (!this.map.el.hidden) this.map.update(real);
+    this.set("dust", Math.round(Math.min(1, g.dust) * 20), (n) => { this.dustEl.style.opacity = n / 20; });
     const rw = g.rewind, offer = p.dead && rw.ready ? Math.ceil(g.overT) : 0;
     this.set("tokens", rw.tokens, (n) => { this.pips.forEach((e, i) => e.classList.toggle("on", i < n)); this.slow.b.setAttribute("aria-label", `${S.slowmo}. ${S.rewinds(n)}`); });
     this.set("canRewind", rw.ready || rw.active, (on) => g.touch.buttons.rewind.classList.toggle("off", !on));

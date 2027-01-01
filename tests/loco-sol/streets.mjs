@@ -9,12 +9,12 @@ check("the streets fill to their budget", r[0] === r[3] && r[1] === r[4] && r[2]
 
 r = await run(() => {
   street(); g.player.teleport(50, 0.02, 40); g.player.health = 1e6; g.manual = true;
-  const moved = new Map(), last = new Map(); let off = 0, n = 0;
-  adv(90, () => { g.player.health = 100; for (const d of g.traffic.drivers) { const c = d.car, l = last.get(d); if (l) moved.set(d, (moved.get(d) || 0) + Math.hypot(c.pos.x - l[0], c.pos.z - l[1])); last.set(d, [c.pos.x, c.pos.z]); n++;
-    if (![-94, -46, 46, 94].some((k) => Math.abs(c.pos.x - k) < 6 || Math.abs(c.pos.z - k) < 6)) off++; } });
-  const m = [...moved.values()]; return { least: Math.min(...g.traffic.drivers.map((d) => moved.get(d) || 0)), mean: m.reduce((a, b) => a + b, 0) / m.length / 90 * 3.6, off: off / n, hurt: g.traffic.drivers.filter((d) => d.car.health < 100).length, drivers: g.traffic.drivers.length };
+  const moved = new Map(), last = new Map(), seen = new Map(); let off = 0, n = 0;
+  adv(90, () => { g.player.health = 100; for (const d of g.traffic.drivers) { const c = d.car, l = last.get(d); if (l) moved.set(d, (moved.get(d) || 0) + Math.hypot(c.pos.x - l[0], c.pos.z - l[1])); last.set(d, [c.pos.x, c.pos.z]); seen.set(d, (seen.get(d) || 0) + 1 / 60); n++;
+    if (![-150, -94, -46, 46, 94, 150].some((k) => Math.abs(c.pos.x - k) < 6 || Math.abs(c.pos.z - k) < 6)) off++; } });
+  const old = [...seen].filter(([, t]) => t > 40), m = old.map(([d, t]) => moved.get(d) / t * 3.6); return { least: Math.min(...m), mean: m.reduce((a, b) => a + b, 0) / m.length, n: m.length, off: off / n, hurt: g.traffic.drivers.filter((d) => d.car.health < 100).length, drivers: g.traffic.drivers.length };
 });
-check("traffic keeps to the roads and keeps moving", r.off < 0.01 && r.mean > 10 && r.least > 40 && r.drivers === 14, r);
+check("traffic keeps to the roads and keeps moving", r.off < 0.01 && r.mean > 10 && r.least > 2 && r.drivers === 14, r);
 check("traffic rarely crashes by itself", r.hurt <= 2, r);
 
 r = await run(() => { street(); const d = g.traffic.drivers.find((d) => !d.car.rail) || g.traffic.drivers[0], c = d.car; c.setRail(false); let hit = false; adv(0.5); g.player.teleport(c.pos.x + c.fwd.x * 14, 0.02, c.pos.z + c.fwd.z * 14); const h = g.player.hurt; g.player.hurt = () => { hit = true; }; adv(4); delete g.player.hurt; return [hit, c.speed]; });

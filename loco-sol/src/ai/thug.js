@@ -4,8 +4,8 @@ import { clamp, damp, wrapAngle, yawOf } from "../core/util.js";
 import { rnd, range, int, pick } from "../core/random.js";
 import { ENEMY, VEHICLE } from "../physics/world.js";
 import { Figure, POSES } from "../world/figure.js";
-import { ARENA } from "../world/arena.js";
-import { findPath, freeSpot, walkable } from "./nav.js";
+import { TOWN, EDGE } from "../world/town.js";
+import { findPath, freeSpot, walkable, onLevel } from "./nav.js";
 import { difficulty } from "../player/player.js";
 
 const K = T.thug;
@@ -18,12 +18,12 @@ export class Thug {
     this.g = game; this.passive = passive;
     this.fig = new Figure({ skin: pick(["#a86f48", "#c48a5e", "#8c5a3b"]), shirt: pick(SHIRTS), trim: "#c9733a", trousers: "#4b3b30", hair: "#231a16", hat: pick(["#5a4030", "#39312d", null]), boots: "#2c1e16" });
     this.fig.gun = "pistol";
-    this.pos = new THREE.Vector3(at.x, 0.02, at.z); this.prev = this.pos.clone(); this.view = this.pos.clone();
+    this.pos = new THREE.Vector3(at.x, (at.y || 0) + 0.02, at.z); this.prev = this.pos.clone(); this.view = this.pos.clone();
     this.col = this.capsule();
     this.health = K.health; this.dead = false; this.held = false; this.low = false;
     this.style = rnd() < 0.5 ? "rush" : "cover";
     this.yaw = this.viewYaw = yawOf(-at.x, -at.z);
-    this.push = { x: 0, z: 0 }; this.stagger = 0; this.stun = 0;
+    this.vy = -2; this.push = { x: 0, z: 0 }; this.stagger = 0; this.stun = 0;
     this.path = null; this.repath = 0; this.look = 0; this.sees = false; this.blind = 0; this.exposed = 0;
     this.rest = range(0.4, 1.4); this.fireT = -1; this.shots = 0; this.first = true;
     this.strafe = rnd() < 0.5 ? -1 : 1; this.strafeT = 0; this.cover = null; this.spot = null;
@@ -84,7 +84,7 @@ export class Thug {
     this.away = dist > 60 && !this.passive ? this.away + dt : 0;
     if (this.away > 3 && !g.inView(this.pos.x, this.pos.z)) {
       const s = g.hiddenSpot(26, 44);
-      if (s) { this.pos.set(s.x, 0.02, s.z); this.prev.copy(this.pos); this.place(); this.cover = this.spot = this.path = null; this.away = 0; }
+      if (s) { this.pos.set(s.x, s.y + 0.02, s.z); this.prev.copy(this.pos); this.place(); this.cover = this.spot = this.path = null; this.away = 0; }
     }
     this.blind = this.sees ? 0 : this.blind + dt;
 
@@ -116,11 +116,13 @@ export class Thug {
     this.push.x *= 1 - 7 * dt; this.push.z *= 1 - 7 * dt;
     this.speed = Math.hypot(mx, mz) * speed;
     this.phase += this.speed * dt * 1.9;
-    if (vx || vz) {
-      const r = g.physics.slide(this.col, { x: vx * dt, y: 0, z: vz * dt });
-      this.pos.x += r.x; this.pos.z += r.z;
+    if (vx || vz || this.vy > -2 || this.vy < -2) { // on the move, or in the air
+      if (this.vy !== -2) this.vy -= T.gravity * dt;
+      const flat = this.vy === -2 && onLevel(this.pos), r = g.physics.slide(this.col, { x: vx * dt, y: flat ? 0 : this.vy * dt, z: vz * dt }, { ground: this.vy === -2 && !flat });
+      this.pos.x += r.x; this.pos.y += r.y; this.pos.z += r.z;
+      if (flat || r.grounded) this.vy = -2; else if (this.vy === -2) this.vy = 0;
     }
-    if (!Number.isFinite(this.pos.x + this.pos.z)) this.pos.copy(this.prev);
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || this.pos.y < -2) this.pos.copy(this.prev);
     this.place();
   }
   turn(x, z, dt) { this.yaw += wrapAngle(yawOf(x, z) - this.yaw) * damp(10, dt); }
@@ -166,9 +168,9 @@ export class Thug {
   findCover() {
     const p = this.g.player.pos, taken = this.g.thugs.filter((t) => t !== this && !t.dead && t.cover).map((t) => t.cover);
     let best = null, score = 30;
-    for (const c of ARENA.cover) {
+    for (const c of TOWN.cover) {
       const x = c.x - p.x, z = c.z - p.z, d = Math.hypot(x, z);
-      if (d < 6 || d > 22) continue;
+      if (d < 6 || d > 22 || Math.abs(c.y - this.pos.y) > 2) continue;
       // Stand on the side of the crate facing away from the player
       const spot = Math.abs(x) > Math.abs(z) ? { x: c.x + Math.sign(x) * 1.45, z: c.z } : { x: c.x, z: c.z + Math.sign(z) * 1.45 };
       if (!walkable(spot) || taken.some((t) => Math.hypot(t.x - spot.x, t.z - spot.z) < 1)) continue;
@@ -181,8 +183,8 @@ export class Thug {
     const p = this.g.player;
     for (let i = 0; i < 24; i++) {
       const t = rnd() * Math.PI * 2, d = range(9, 24);
-      const s = freeSpot({ x: clamp(p.pos.x + Math.cos(t) * d, -108, 108), z: clamp(p.pos.z + Math.sin(t) * d, -108, 108) });
-      if (s && this.g.physics.clear({ x: s.x, y: 1.5, z: s.z }, p.chest(b))) return s;
+      const s = freeSpot({ x: clamp(p.pos.x + Math.cos(t) * d, -EDGE, EDGE), z: clamp(p.pos.z + Math.sin(t) * d, -EDGE, EDGE) });
+      if (s && this.g.physics.clear({ x: s.x, y: s.y + 1.5, z: s.z }, p.chest(b))) return s;
     }
     return null;
   }

@@ -103,6 +103,7 @@ export class Weapons {
           g.on.spark(hit.point, true);
           if (car) g.on.did("driveby");
         } else {
+          if (hit.box?.barrel) g.barrels.light(hit.box.barrel);
           if (hit.kind === "vehicle") hit.owner.damage(w.damage * T.driving.bullet, true);
           g.on.spark(hit.point, false, hit.normal);
         }

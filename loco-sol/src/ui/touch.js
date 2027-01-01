@@ -59,6 +59,8 @@ export class Touch {
       this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, a, b });
       return;
     }
+    const m = this.g.hud.map.el.getBoundingClientRect();
+    if (m.width && Math.hypot(e.clientX - m.x - m.width / 2, e.clientY - m.y - m.height / 2) < m.width / 2) return this.g.openMap();
     const left = e.clientX < view.w * 0.42;
     if (left !== settings.mirror && !this.move) {
       this.move = { id: e.pointerId, x: e.clientX, y: e.clientY };

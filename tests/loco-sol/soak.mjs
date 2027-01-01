@@ -22,12 +22,12 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
     adv(0.15, () => {
       const p = g.player; states[p.state] = (states[p.state] || 0) + 1;
       for (const v of g.vehicles) {
-        if (Math.abs(v.pos.x) > 112.5 || Math.abs(v.pos.z) > 112.5 || v.pos.y > 25 || v.pos.y < -0.5) bad.push(["vehicle outside", v.type, ...v.pos.toArray()]);
+        if (Math.abs(v.pos.x) > 199 || Math.abs(v.pos.z) > 199 || v.pos.y > 25 || v.pos.y < -0.5) bad.push(["vehicle outside", v.type, ...v.pos.toArray()]);
         fastest = Math.max(fastest, v === p.car ? v.kmh : 0);
       }
       if (!p.car && !["mantle", "enter"].includes(p.state) && !g.physics.fits({ x: p.pos.x, y: p.pos.y + 0.03, z: p.pos.z }, 0.27, p.height - 0.1)) bad.push(["in a wall", p.state, ...p.pos.toArray()]);
-      if (Math.abs(p.pos.x) > 112.4 || Math.abs(p.pos.z) > 112.4 || p.pos.y > 20 || p.pos.y < (p.car ? -1.5 : -0.2)) bad.push(["outside", p.state, ...p.pos.toArray()]);
-      for (const t of g.thugs) if (Math.abs(t.pos.x) > 112.4 || Math.abs(t.pos.z) > 112.4) bad.push(["thug outside", ...t.pos.toArray()]);
+      if (Math.abs(p.pos.x) > 198 || Math.abs(p.pos.z) > 198 || p.pos.y > 20 || p.pos.y < (p.car ? -1.5 : -0.2)) bad.push(["outside", p.state, ...p.pos.toArray()]);
+      for (const t of g.thugs) if (Math.abs(t.pos.x) > 198 || Math.abs(t.pos.z) > 198) bad.push(["thug outside", ...t.pos.toArray()]);
       best = Math.max(best, g.combo.points); return bad.length > 5;
     });
     secs += 0.15;
@@ -37,7 +37,7 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
 console.log(JSON.stringify(r));
 check("nobody gets inside a wall or out of the arena", !r.bad.length, r.bad);
 check("every move came up", (mode === "drive" ? ["move", "enter", "drive", "dive"] : ["move", "roll", "dive", "prone", "wallrun", "flip", "mantle", "stumble"]).every((s) => r.states[s]), r.states);
-check("nothing piles up in the physics world", r.bodies <= 60 && r.colliders < 260, r);
+check("nothing piles up in the physics world", r.bodies <= 60 && r.colliders < 700, r);
 check("rewinding at random happened and ended every time", r.rewinds > 3, r.rewinds);
 check("no errors", !errors.length, errors.join("\n"));
 await close(); finish();

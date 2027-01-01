@@ -4,10 +4,13 @@ import { S } from "./data/strings.js";
 import { Input, BINDINGS } from "./core/input.js";
 import { seed, rnd, range, int } from "./core/random.js";
 import { settings } from "./core/settings.js";
-import { clamp, view, fullscreen } from "./core/util.js";
+import { clamp, view, fullscreen, yawOf } from "./core/util.js";
 import { Physics, loadPhysics } from "./physics/world.js";
 import { BoxBatch } from "./world/batch.js";
-import { buildArena, ARENA } from "./world/arena.js";
+import { TOWN, EDGE } from "./world/town.js";
+import { buildTown } from "./world/build.js";
+import { Day } from "./world/day.js";
+import { Barrels } from "./world/barrels.js";
 import { Fx, FX_COLORS } from "./world/fx.js";
 import { POSES } from "./world/figure.js";
 import { Player, difficulty } from "./player/player.js";
@@ -51,14 +54,15 @@ class Game {
 
     const s = this.scene = new THREE.Scene();
     s.background = new THREE.Color("#f0b878"); s.fog = new THREE.Fog("#f0b878", 45, 130);
-    s.add(new THREE.HemisphereLight("#ffe9c9", "#a8693f", 1.7));
+    const hemi = new THREE.HemisphereLight("#ffe9c9", "#a8693f", 1.7); s.add(hemi);
     const sun = this.sun = new THREE.DirectionalLight("#fff0d0", 2.6);
     sun.position.set(22, 34, 16);
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     s.add(sun, sun.target);
 
     this.physics = new Physics();
-    this.ground = buildArena(s, this.physics);
+    this.town = buildTown(s, this.physics);
+    this.barrels = new Barrels(this);
     this.physics.step(); // makes the scenery visible to ray casts
     const lit = new THREE.MeshLambertMaterial();
     this.people = new BoxBatch(s, 2600, lit, true);
@@ -69,6 +73,7 @@ class Game {
     this.blobs.frustumCulled = false; s.add(this.blobs);
     this.fx = new Fx();
 
+    this.day = new Day(this, hemi, this.town);
     this.on = this.events();
     this.slow = new SlowMo((on) => { sound.slow(on); });
     this.combo = new Combo(this.on);
@@ -103,8 +108,9 @@ class Game {
     const sh = this.sun.shadow, size = q.shadow === 2 ? 2048 : 1024, r = q.shadow === 2 ? 42 : 24;
     this.renderer.setPixelRatio(pixels);
     this.sun.castShadow = q.shadow > 0; this.blobs.visible = !q.shadow;
-    for (const m of this.ground) m.castShadow = q.shadow === 2;
+    for (const m of this.town.meshes) m.castShadow = q.shadow === 2;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; }
+    this.day.quality(q.lights);
     Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 120 }); sh.camera.updateProjectionMatrix();
     this.scene.fog.near = q.view * 0.35; this.scene.fog.far = q.view;
     this.cam.cam.far = q.view * 1.1; this.cam.cam.updateProjectionMatrix();
@@ -121,7 +127,7 @@ class Game {
       warn: () => sound.warn(),
       hurt: (n, from) => { this.hud.hurt(n, from); sound.hurt(); this.cam.shake(0.35); },
       punch: (at, big) => { sound.punch(big); this.cam.shake(big ? 0.6 : 0.25); this.fx.burst({ x: at.x, y: at.y + 1.2, z: at.z }, FX_COLORS.hit, big ? 12 : 5, 4, { life: 0.3 }); },
-      crash: (c, blow) => { if (Math.hypot(c.pos.x - this.player.pos.x, c.pos.z - this.player.pos.z) > 50) return; sound.crash(blow); this.fx.burst(c.local(0, 0.1, -c.k.l / 2, muzzle), FX_COLORS.spark, 8, 5, { life: 0.35 }); if (c === this.player.car) this.cam.shake(Math.min(1, blow / 12)); },
+      crash: (c, blow) => { if (blow > 7) this.barrels.near(c.pos, 3.6, 0.1); if (Math.hypot(c.pos.x - this.player.pos.x, c.pos.z - this.player.pos.z) > 50) return; sound.crash(blow); this.fx.burst(c.local(0, 0.1, -c.k.l / 2, muzzle), FX_COLORS.spark, 8, 5, { life: 0.35 }); if (c === this.player.car) this.cam.shake(Math.min(1, blow / 12)); },
       fire: (c) => { sound.fire(); if (c === this.player.car) this.hud.message(S.onFire); },
       door: () => sound.door(), blocked: () => this.hud.message(S.blocked),
       bystander: (mine) => { if (mine) this.combo.lose(); sound.ko(); },
@@ -150,13 +156,14 @@ class Game {
     this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = this.sandbox ? T.rewind.max : T.rewind.start;
     this.combo.reset(); this.combo.cash = 0; this.combo.best = 0;
     this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
-    this.player.reset(); this.weapons.reset(); this.cam.reset(ARENA.start.yaw);
+    this.player.reset(); this.weapons.reset(); this.cam.reset(TOWN.start.yaw); this.barrels.reset(); this.dust = 0;
+    this.day.fix(null); this.day.hour = kind === "waves" ? T.day.waves : T.day.start; this.day.fix(kind === "perf" ? T.day.perf : kind === "practice" ? T.day.start : null);
     this.cam.update(0);
     if (kind !== "perf") for (const [type, x, z, n] of [["sedan", -7.5, 11, 0], ["bike", 3.5, 11.5, 1], ["pickup", -11, 9.5, 3]]) this.traffic.add(type, { x, z, yaw: Math.PI }, PAINTS[n]).keep = true;
-    this.root.classList.toggle("perf", kind === "perf");
+    this.root.classList.toggle("perf", kind === "perf"); this.root.classList.toggle("nomap", kind === "practice");
     if (kind === "perf") this.perf = new PerfTest(this, minutes);
     this.traffic.manage(true); this.crowd.manage(true);
-    this.hud.reset();
+    this.hud.reset(); this.hud.map.set(null);
     if (this.practice) this.hud.message(S.practiceStart);
     if (kind === "drive") this.hud.message(S.driveStart);
     this.resume();
@@ -198,6 +205,8 @@ class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     this.menu.pause(note);
   }
+  /** The whole town, from play or from the pause menu. */
+  openMap() { if (this.mode === "play") this.pause(); if (this.mode === "paused") this.menu.map(); }
   toTitle(note) { this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); this.menu.title(note); }
   perfDone(report) { this.perf = null; this.mode = "title"; this.input.clear(); this.root.classList.remove("playing"); sound.stop(); this.report = report; this.menu.report(report); }
   over() {
@@ -219,6 +228,7 @@ class Game {
       if (e.ctrlKey || e.metaKey || e.altKey || this.mode !== "play") return;
       if (this.kind === "perf" && e.code !== "Escape") return;
       if (e.code === "Escape") { this.escAt = performance.now(); return this.pause(); }
+      if (e.code === "KeyM") { this.escAt = performance.now(); return this.openMap(); }
       const a = BINDINGS[e.code];
       if (!a) return;
       e.preventDefault();
@@ -311,7 +321,7 @@ class Game {
   }
 
   step(dt) {
-    this.clock += dt; this.alarmed -= dt;
+    this.clock += dt; this.alarmed -= dt; this.day.step(dt);
     this.perf?.step(dt);
     this.player.step(dt);
     this.weapons.step(dt);
@@ -327,9 +337,24 @@ class Game {
     this.player.ride();
     for (const b of this.bodies) { b.t += dt; b.prevP.copy(b.p); b.prevQ.copy(b.q); b.p.copy(b.body.translation()); b.q.copy(b.body.rotation()); }
     this.bodies = this.bodies.filter((b) => b.t < T.bodies.life && Number.isFinite(b.p.y) && b.p.y > -5 || this.dropBody(b));
+    this.barrels.step(dt);
+    this.edge(dt);
     this.collect(dt);
     this.waves(dt);
     this.rewind.step(dt);
+  }
+
+  /** The dust storm at the edge of the world: a warning, then it turns you round. */
+  edge(dt) {
+    const p = this.player, o = p.car || p, x = Math.abs(o.pos.x), z = Math.abs(o.pos.z), far = Math.max(x, z), S_ = T.storm;
+    if (far > EDGE && this.dust < 0.01) this.hud.message(S.storm);
+    const want = clamp((far - EDGE) / (S_.turn - EDGE), 0, 1);
+    this.dust = Math.max(want, this.dust - dt * 0.8);
+    if (far < S_.turn || p.dead) return;
+    const nx = clamp(o.pos.x, -S_.out, S_.out), nz = clamp(o.pos.z, -S_.out, S_.out), yaw = x > z ? yawOf(-o.pos.x, 0) : yawOf(0, -o.pos.z);
+    if (p.car) { const v = p.car; v.place(nx, nz, yaw); v.body.setLinvel({ x: v.fwd.x * 8, y: 0, z: v.fwd.z * 8 }, true); v.vel.copy(v.body.linvel()); v.born = 0; p.ride(); }
+    else { const s = freeSpot({ x: nx, z: nz }); p.setLow(false, true); p.teleport(s.x, s.y + 0.02, s.z); p.vel.set(0, 0, 0); p.yaw = p.viewYaw = yaw; if (p.state !== "move") { this.slow.end(); p.set("move"); } }
+    this.cam.yaw = yaw; this.cam.y = null; this.dust = 1.4; this.hud.message(S.stormTurn);
   }
 
   mayFire(t) { return this.thugs.filter((o) => o !== t && o.firing).length < difficulty().firing; }
@@ -346,7 +371,7 @@ class Game {
     this.wave++; this.waveRest = W.rest;
     if (this.wave > 1) this.player.health = Math.min(T.player.health, this.player.health + W.heal);
     const n = Math.min(W.max, W.first + (this.wave - 1) * W.add);
-    const spots = ARENA.spawns.map(([x, z]) => ({ x, z, d: Math.hypot(x - this.player.pos.x, z - this.player.pos.z) + rnd() * 12, seen: this.inView(x, z) }))
+    const spots = TOWN.spawns.map(([x, z]) => freeSpot({ x, z })).map(({ x, y, z }) => ({ x, y, z, d: Math.hypot(x - this.player.pos.x, z - this.player.pos.z) + rnd() * 12, seen: this.inView(x, z) }))
       .filter((s) => Math.hypot(s.x - this.player.pos.x, s.z - this.player.pos.z) > W.minSpawn).sort((a, b) => a.seen - b.seen || a.d - b.d);
     for (let i = 0; i < n; i++) this.thugs.push(new Thug(this, spots[i % spots.length]));
     this.thugs.forEach((t, i) => { if (i >= spots.length) { t.pos.x += 1.2; t.place(); } });
@@ -361,7 +386,7 @@ class Game {
   hiddenSpot(min, max) {
     const p = this.player.pos;
     for (let i = 0; i < 16; i++) {
-      const t = rnd() * Math.PI * 2, d = range(min, max), s = freeSpot({ x: clamp(p.x + Math.cos(t) * d, -108, 108), z: clamp(p.z + Math.sin(t) * d, -108, 108) });
+      const t = rnd() * Math.PI * 2, d = range(min, max), s = freeSpot({ x: clamp(p.x + Math.cos(t) * d, -EDGE, EDGE), z: clamp(p.z + Math.sin(t) * d, -EDGE, EDGE) });
       if (s && Math.hypot(s.x - p.x, s.z - p.z) > min * 0.7 && !this.inView(s.x, s.z)) return s;
     }
     return null;
@@ -377,6 +402,7 @@ class Game {
     const near = (o) => { d.subVectors(o, p); const l = d.length(); d.y = 0; d.normalize(); return l < B.radius ? force * Math.min(1, 1.25 - l / B.radius) : 0; };
     this.fx.boom(p); sound.boom(); this.alarmed = 0; this.alarm(p);
     this.cam.shake(Math.max(0, 1 - p.distanceTo(this.player.pos) / 30));
+    this.barrels.near(p, force > 0.5 ? B.radius * 0.7 : 0, 0.18);
     for (const t of [...this.thugs]) { const k = t.dead ? 0 : near(t.pos); if (k) t.hit(B.damage * k, d.clone(), 13, byPlayer ? "blast" : null); }
     if (force > 0.5) for (const c of [...this.crowd.list]) if (near(c.pos)) this.crowd.down(c, d.clone(), 13, byPlayer);
     for (const v of [...this.vehicles]) {
@@ -447,6 +473,7 @@ class Game {
       const near = Math.hypot(c.view.x - eye.x, c.view.z - eye.z) < 80;
       if (near && dt && (c.burn > 0 || c.wreck && c.wreck < 12 || c.health < T.driving.smoke) && Math.random() < 0.35) this.fx.smoke(c.k.bike ? c.view : { x: c.view.x + c.fwd.x * (c.wreck ? 0 : 1.4), y: c.view.y + 0.5, z: c.view.z + c.fwd.z * (c.wreck ? 0 : 1.4) }, c.burn > 0 || c.wreck);
     }
+    this.barrels.render(this.wheels, visible);
     this.crowd.render(a, dt, this.people, visible);
     if (!this.cam.hidesPlayer || this.player.car || this.mode === "title") this.player.fig.draw(this.people);
     for (const t of this.thugs) if (visible(t.view)) t.fig.draw(this.people);
@@ -475,8 +502,9 @@ class Game {
       this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
     } else {
       this.sun.target.position.copy(this.player.view);
-      this.sun.position.copy(this.player.view).add(v.set(22, 34, 16));
+      this.sun.position.copy(this.player.view).addScaledVector(this.day.dir, 46);
     }
+    this.day.render(real);
     const car = this.player.car;
     sound.engine(!!car && !back && this.mode === "play" && !this.player.dead, car ? Math.min(1, Math.abs(car.forward) / car.k.top) : 0, car ? Math.abs(car.throttle) : 0, car ? car.skid : 0);
     if (this.mode !== "title") this.hud.update(real);

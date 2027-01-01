@@ -31,9 +31,9 @@ r = await run(() => { const v = car(); hold("use"); adv(0.3); const p = g.player
 check("getting out at rest uses the driver's door, at normal speed", r.st === "move" && r.side < -1 && !r.slow && r.free, r);
 r = await run(() => { // facing -x, so the driver's side is +z
   const out = []; const wall = (z) => { g.physics.box({ x: 0, y: 0, z, w: 7, d: 0.4, h: 3 }); };
-  let v = car("sedan", 0, 104, Math.PI / 2); wall(105.4); g.physics.step(); hold("use"); adv(0.2); out.push(Math.sign(g.player.pos.z - v.pos.z), g.player.state);
-  v = car("sedan", 0, 104, Math.PI / 2); wall(102.6); g.physics.step(); hold("use"); adv(0.1); out.push(g.player.pos.y > 1, g.player.state);
-  v = car("sedan", 0, 104, Math.PI / 2); g.physics.box({ x: 0, y: 2.2, z: 104, w: 7, d: 3, h: 0.3 }); g.physics.step(); hold("use"); adv(0.2); out.push(g.player.state, g.player.car === v); free(); return out;
+  let v = car("sedan", 0, 172, Math.PI / 2); wall(173.4); g.physics.step(); hold("use"); adv(0.2); out.push(Math.sign(g.player.pos.z - v.pos.z), g.player.state);
+  v = car("sedan", 0, 172, Math.PI / 2); wall(170.6); g.physics.step(); hold("use"); adv(0.1); out.push(g.player.pos.y > 1, g.player.state);
+  v = car("sedan", 0, 172, Math.PI / 2); g.physics.box({ x: 0, y: 2.2, z: 172, w: 7, d: 3, h: 0.3 }); g.physics.step(); hold("use"); adv(0.2); out.push(g.player.state, g.player.car === v); free(); return out;
 });
 check("blocked door: other side, then the roof, then stay in", JSON.stringify(r) === '[-1,"move",true,"move","drive",true]', r);
 
@@ -55,9 +55,9 @@ check("drive-by hits ahead and to the side, never behind or through walls", r.ah
 
 r = await run(() => { const v = car(); const t = thug(-25, 48.5); hold("up"); adv(4, () => t.dead); free(); return [t.dead, g.combo.last, v.kmh > 20]; });
 check("ramming an enemy counts and barely slows the car", r[0] && r[1] === "ram" && r[2], r);
-r = await run(() => { const v = car("sedan", 0, 104); g.physics.box({ x: -30, y: 0, z: 104, w: 1, d: 8, h: 4 }); g.physics.step(); hold("up"); adv(5, () => v.health < 100); adv(0.3); free(); return [v.health, g.player.health, v.pos.x]; });
+r = await run(() => { const v = car("sedan", 0, 172); g.physics.box({ x: -30, y: 0, z: 172, w: 1, d: 8, h: 4 }); g.physics.step(); hold("up"); adv(5, () => v.health < 100); adv(0.3); free(); return [v.health, g.player.health, v.pos.x]; });
 check("a hard crash hurts the car and its driver, and stops at the wall", r[0] < 75 && r[1] < 100 && r[1] > 20 && r[2] > -30, r);
-r = await run(() => { const v = car("bike", 0, 104); g.physics.box({ x: -30, y: 0, z: 104, w: 1, d: 8, h: 1.1 }); g.physics.step(); hold("up"); adv(5, () => g.player.state !== "drive"); const s = g.player.state; free(); adv(4); return [s, !!g.player.car, g.player.health, v.up.y]; });
+r = await run(() => { const v = car("bike", 0, 172); g.physics.box({ x: -30, y: 0, z: 172, w: 1, d: 8, h: 1.1 }); g.physics.step(); hold("up"); adv(5, () => g.player.state !== "drive"); const s = g.player.state; free(); adv(4); return [s, !!g.player.car, g.player.health, v.up.y]; });
 check("a hard crash throws the rider off the bike", r[0] === "dive" && !r[1] && r[2] < 100, r);
 
 r = await run(() => {
@@ -77,7 +77,7 @@ check("upside down for 3 s offers to turn it over, but not when it's burning", r
 r = await run(() => { const v = car(); drive(v, 60); free(); g.player.hurt(999, null, true); const a = g.player.car === v && !v.driver; let s = 0; const k = v.kmh; adv(1.9); return [a, k, v.kmh]; });
 check("dying at the wheel lets the car coast down", r[0] && r[2] < r[1] * 0.85, r);
 r = await run(() => { const v = car(); v.body.setTranslation({ x: 0, y: -9, z: 48 }, true); adv(0.1); return v.pos.toArray(); });
-check("falling out of the world returns to a road", r[1] > 0.3 && [46, 94].some((l) => Math.abs(Math.abs(r[2]) - l) < 4 || Math.abs(Math.abs(r[0]) - l) < 4), r);
+check("falling out of the world returns to a road", r[1] > 0.3 && [46, 94, 150].some((l) => Math.abs(Math.abs(r[2]) - l) < 4 || Math.abs(Math.abs(r[0]) - l) < 4), r);
 
 r = await run(() => { const v = car("sedan", 0, 48.5, Math.PI / 2, false); adv(2); const a = v.asleep; const w = g.traffic.add("pickup", { x: 14, z: 48.5, yaw: Math.PI / 2 }); g.player.teleport(14, 0.02, 53); g.player.sitIn(w); hold("up"); adv(2.5); free(); return [a, Math.abs(v.pos.x) > 0.5, v.health]; });
 check("parked cars sleep, and move when hit", r[0] && r[1] && r[2] < 100, r);

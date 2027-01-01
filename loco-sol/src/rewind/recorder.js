@@ -19,7 +19,7 @@ const FIELDS = {
   slow: { num: ["meter", "t", "scale"], yes: ["active"], vec: [], rot: [], ref: [] },
   combo: { num: ["points", "mult", "time", "repeats", "sinceKill", "cash", "best", "next"], yes: [], vec: [], rot: [], ref: ["last"] },
   thug: {
-    num: ["health", "stagger", "stun", "look", "blind", "exposed", "rest", "fireT", "shots", "strafe", "strafeT", "rammed", "away", "phase", "speed", "time", "yaw"],
+    num: ["health", "stagger", "stun", "look", "blind", "exposed", "rest", "fireT", "shots", "strafe", "strafeT", "rammed", "away", "phase", "speed", "time", "yaw", "vy"],
     yes: ["held", "low", "sees", "first"], vec: ["pos"], rot: [], ref: ["cover", "spot"],
   },
   person: { num: ["yaw", "t", "dir", "s", "phase", "vx", "vz"], yes: ["near"], vec: ["pos"], rot: [], ref: ["state", "loop"] },
@@ -83,7 +83,7 @@ export class Rewind {
     f.start(); f.clock = g.clock; f.play = this.play; f.dead = p.dead;
     f.put(p, FIELDS.player); f.put(g.weapons, FIELDS.weapons); f.put(g.slow, FIELDS.slow); f.put(g.combo, FIELDS.combo);
     Object.assign(w, { clock: g.clock, tokens: this.tokens, wave: g.wave, waveRest: g.waveRest, pocket: g.pocket, mine: g.mine, pistols: g.weapons.mag.pistols, shotgun: g.weapons.mag.shotgun,
-      walls: p.usedWalls.size ? [...p.usedWalls] : null, yaw: g.cam.yaw, pitch: g.cam.pitch });
+      hour: g.day.hour, barrels: g.barrels.list.map((b) => [b.fuse, b.t]), walls: p.usedWalls.size ? [...p.usedWalls] : null, yaw: g.cam.yaw, pitch: g.cam.pitch });
     w.owners = junctions.map((j) => j.owner && { owner: j.owner, since: j.since });
     const L = f.lists;
     L.thugs = g.thugs.filter((t) => !t.dead); L.crowd = [...g.crowd.list]; L.vehicles = [...g.vehicles]; L.drivers = [...g.traffic.drivers]; L.bodies = [...g.bodies]; L.drops = [...g.drops];
@@ -149,7 +149,7 @@ export class Rewind {
     move(p, FIELDS.player); f.get(g.weapons, FIELDS.weapons); f.get(g.slow, FIELDS.slow); f.get(g.combo, FIELDS.combo);
     g.clock = w.clock; g.wave = w.wave; g.waveRest = w.waveRest; g.pocket = w.pocket; g.mine = w.mine; g.alarmed = 0;
     g.weapons.mag.pistols = w.pistols; g.weapons.mag.shotgun = w.shotgun; g.weapons.locks[0] = g.weapons.locks[1] = null;
-    p.usedWalls = new Set(w.walls);
+    p.usedWalls = new Set(w.walls); g.day.hour = w.hour; g.barrels.list.forEach((b, i) => g.barrels.set(b, ...w.barrels[i]));
     junctions.forEach((j, i) => { const o = w.owners[i]; j.owner = o ? o.owner : null; j.since = o ? o.since : 0; });
 
     // Whoever appeared after this moment goes; whoever left after it comes back

@@ -53,10 +53,10 @@ let r;
     await page.setViewportSize({ width: w, height: h });
     r = await page.evaluate(async ([mirror, size]) => {
       const { settings } = __loco, out = [], box = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent && e.getClientRects().length).map((e) => [e.className, e.getBoundingClientRect()]);
-      const was = [settings.mirror, settings.size]; settings.mirror = mirror; settings.size = size; begin(); g.touch.layout(); g.hud.message("Take any car you like"); g.hud.combo.classList.add("on"); g.hud.mult.textContent = "x12"; g.hud.pts.textContent = "12,345";
+      const was = [settings.mirror, settings.size]; settings.mirror = mirror; settings.size = size; begin(false); g.touch.layout(); g.hud.message("Take any car you like"); g.hud.combo.classList.add("on"); g.hud.mult.textContent = "x12"; g.hud.pts.textContent = "12,345";
       for (const how of ["on foot", "driving"]) {
         g.touch.driving(how === "driving", false, false); g.hud.speedo.classList.toggle("on", how === "driving");
-        const pads = box(".touch .b"), hud = box(".bars, .gun .ammo, .gun .name, .top, .mult, .pts, .speedo");
+        const pads = box(".touch .b"), hud = box(".bars, .gun .ammo, .gun .name, .top, .mult, .pts, .speedo, .map");
         const all = [...pads.map((a) => ["pad", ...a]), ...hud.map((a) => ["hud", ...a])];
         for (const [k, n, a] of all) { if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${how}: ${n} off screen`);
           for (const [l, m, b] of all) if (k === "hud" && n !== m && !(n.startsWith("ammo") || m.startsWith("ammo")) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${how}: ${n} on ${m}`);

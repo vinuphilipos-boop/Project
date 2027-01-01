@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { clamp, damp, lerp, wrapAngle, yawOf } from "../core/util.js";
-import { PLAYER, STATIC, VEHICLE } from "../physics/world.js";
+import { PLAYER, STATIC, VEHICLE, POST } from "../physics/world.js";
 import { Figure, POSES } from "../world/figure.js";
-import { ARENA } from "../world/arena.js";
+import { TOWN } from "../world/town.js";
 import { settings } from "../core/settings.js";
 
 const P = T.player;
@@ -22,7 +22,7 @@ export class Player {
     this.reset();
   }
   reset() {
-    const s = ARENA.start;
+    const s = TOWN.start;
     this.health = P.health; this.sinceHurt = 99; this.still = 0;
     this.state = "move"; this.t = 0; this.time = 0; this.yaw = s.yaw; this.viewYaw = s.yaw; this.phase = 0;
     this.grounded = true; this.airT = 0; this.peak = 0; this.airDive = false; this.wantWall = 0;
@@ -135,7 +135,7 @@ export class Player {
     const stick = this.grounded && this.vel.y <= 0;
     this.vel.y = stick ? -2 : Math.max(-40, this.vel.y - gravity * dt);
     const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
-    const r = this.g.physics.slide(this.col, want, { ground: stick, mask: this.leapt ? STATIC : STATIC | VEHICLE });
+    const r = this.g.physics.slide(this.col, want, { ground: stick, mask: this.leapt ? STATIC | POST : STATIC | POST | VEHICLE });
     this.pos.x += r.x; this.pos.y += r.y; this.pos.z += r.z;
     if (this.vel.y <= 0) { // squeezed into a corner the engine can let feet sink: put them back on the floor
       const f = this.g.physics.ray({ x: this.pos.x, y: this.pos.y + 0.45, z: this.pos.z }, { x: 0, y: -1, z: 0 }, 0.44);

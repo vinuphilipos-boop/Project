@@ -22,7 +22,6 @@ export class BoxBatch {
   }
   end() {
     this.mesh.count = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
+    for (const [a, size] of [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * size); a.needsUpdate = true; } // send only what's used
   }
 }

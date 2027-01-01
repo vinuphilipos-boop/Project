@@ -5,6 +5,7 @@ import { rnd, range, pick } from "../core/random.js";
 import { Figure, POSES } from "../world/figure.js";
 import { pavements } from "../world/roads.js";
 import { BODY } from "../physics/world.js";
+import { floorAt } from "./nav.js";
 
 const K = T.crowd, a = new THREE.Vector3();
 const SKIN = ["#a86f48", "#c48a5e", "#8c5a3b", "#d9a57c"], TOP = ["#e6d3a8", "#4f8a8b", "#c96a4a", "#7c6aa0", "#dcb24a", "#8fa35a"], LEGS = ["#3d4a63", "#6b5140", "#2f2f36", "#a58a63"];
@@ -19,16 +20,17 @@ export class Crowd {
   clear() { this.list = []; this.wait = 0; }
   make(pos) {
     const c = { fig: new Figure({ skin: pick(SKIN), shirt: pick(TOP), trim: pick(TOP), trousers: pick(LEGS), hair: pick(["#1d1512", "#4a3020", "#77706a"]), hat: rnd() < 0.3 ? pick(["#d8c08a", "#6b4a34"]) : null, boots: "#33241c" }),
-      pos: new THREE.Vector3(pos.x, 0.02, pos.z), prev: new THREE.Vector3(pos.x, 0.02, pos.z), view: new THREE.Vector3(pos.x, 0.02, pos.z),
+      pos: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), prev: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), view: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z),
       yaw: 0, viewYaw: 0, state: "walk", t: 0, dir: rnd() < 0.5 ? -1 : 1, s: 0, loop: null, near: true, phase: rnd() * 6, vx: 0, vz: 0, lane: range(-0.7, 0.7), pace: range(0.85, 1.2) };
     c.shift = (x, z) => this.slide(c, x, z);
     this.list.push(c);
     return c;
   }
   slide(c, x, z) {
-    this.probe.setTranslation({ x: c.pos.x, y: 0.85, z: c.pos.z });
-    const r = this.g.physics.slide(this.probe, { x, y: 0, z });
-    c.pos.x += r.x; c.pos.z += r.z;
+    const high = c.pos.y > 0.05 || c.loop?.hilly; // on the hillside: mind the steps
+    this.probe.setTranslation({ x: c.pos.x, y: c.pos.y + 0.83, z: c.pos.z });
+    const r = this.g.physics.slide(this.probe, { x, y: high ? -0.12 : 0, z }, { ground: high });
+    c.pos.x += r.x; c.pos.z += r.z; if (high) c.pos.y = Math.max(0.02, c.pos.y + r.y);
   }
   /** Dragged out of their own car. */
   pulledOut(v) {
@@ -51,7 +53,7 @@ export class Crowd {
       const flat = dir.x * dir.x + dir.z * dir.z, t = (a.x * dir.x + a.z * dir.z) / (flat || 1);
       if (t < 0 || t > max || Math.hypot(a.x - dir.x * t, a.z - dir.z * t) > 0.32) continue;
       const y = from.y + dir.y * t;
-      if (y > 0 && y < 1.75) { max = t; hit = c; }
+      if (y > c.pos.y && y < c.pos.y + 1.75) { max = t; hit = c; }
     }
     return hit;
   }
@@ -76,6 +78,7 @@ export class Crowd {
         c.loop.at(c.s, a);
         const x = a.x + c.lane - c.pos.x, z = a.z + c.lane - c.pos.z, l = Math.hypot(x, z), k = Math.min(l, K.walk * 1.5 * dt) / (l || 1);
         c.pos.x += x * k; c.pos.z += z * k;
+        if (c.loop.hilly || c.pos.y > 0.05) { const h = floorAt(c.pos.x, c.pos.z) + 0.02; if (h < c.pos.y + 1) c.pos.y += clamp(h - c.pos.y, -6 * dt, 3 * dt); }
         if (l > 0.02) c.yaw = yawOf(x, z);
         if (l > 6) c.s -= c.dir * K.walk * c.pace * dt; // wait for the person, not the other way round
         c.phase += dt * 3.4;
@@ -110,10 +113,11 @@ export class Crowd {
     const g = this.g, want = g.streets ? g.quality.now.civilians : 0, p = g.player.pos;
     this.list = this.list.filter((c) => { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); return !((d > K.near + 15 || c.extra && !g.streets && d > 50) && !g.inView(c.pos.x, c.pos.z)); });
     for (let i = this.list.length - 1; i >= 0 && this.list.length > want && g.streets; i--) if (!g.inView(this.list[i].pos.x, this.list[i].pos.z)) this.list.splice(i, 1);
-    for (let n = this.list.length, tries = 0; n < want && tries < 40; tries++) {
+    for (let n = this.list.length, tries = 0; n < want && tries < 160; tries++) {
       const l = pick(pavements), s = rnd() * l.length; l.at(s, a);
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d > K.near || d < 8 || !first && (d < 20 || g.inView(a.x, a.z))) continue;
+      a.y = l.hilly ? floorAt(a.x, a.z) : 0;
       const c = this.make(a); c.loop = l; c.s = s; n++;
     }
   }

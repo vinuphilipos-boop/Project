@@ -1,7 +1,7 @@
 import RAPIER from "rapier";
 import { T } from "../data/tuning.js";
 
-export const STATIC = 1, PLAYER = 2, ENEMY = 4, BODY = 8, VEHICLE = 16;
+export const STATIC = 1, PLAYER = 2, ENEMY = 4, BODY = 8, VEHICLE = 16, POST = 32; // posts stop people and cars, but not shots, sight or the camera
 const groups = (member, filter) => (member << 16) | filter;
 const ALL = 0xffff;
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -27,7 +27,7 @@ export class Physics {
 
   box(b) {
     const d = RAPIER.ColliderDesc.cuboid(b.w / 2, b.h / 2, b.d / 2)
-      .setTranslation(b.x, b.y + b.h / 2, b.z).setRotation(tiltOf(b)).setFriction(0.8).setCollisionGroups(groups(STATIC, ALL));
+      .setTranslation(b.x, b.y + b.h / 2, b.z).setRotation(tiltOf(b)).setFriction(0.8).setCollisionGroups(groups(b.post ? POST : STATIC, ALL));
     const c = this.world.createCollider(d);
     this.data.set(c.handle, { kind: "static", box: b });
     return c;
@@ -43,7 +43,7 @@ export class Physics {
   remove(c) { this.data.delete(c.handle); this.world.removeCollider(c, false); }
 
   /** Slides a character through the world. Returns the real movement and what blocked it. */
-  slide(c, d, { ground = false, mask = STATIC } = {}) {
+  slide(c, d, { ground = false, mask = STATIC | POST } = {}) {
     const k = this.controller;
     if (ground) { k.enableAutostep(0.42, 0.15, false); k.enableSnapToGround(0.42); }
     else { k.disableAutostep(); k.disableSnapToGround(); }
@@ -90,9 +90,9 @@ export class Physics {
   vehicle(k, owner) {
     const i = k.mass / 12, n = { x: 0, y: 0, z: 0, w: 1 };
     const inertia = { x: i * (k.l * k.l + 1), y: i * (k.l * k.l + k.w * k.w), z: i * (k.w * k.w + 1) * 1.6 };
-    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setAngularDamping(0.6).setCcdEnabled(true)
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setAngularDamping(0.6)
       .setAdditionalMassProperties(k.mass, { x: 0, y: -k.h / 2, z: 0 }, inertia, n));
-    const hit = groups(VEHICLE, STATIC | VEHICLE | PLAYER | ENEMY);
+    const hit = groups(VEHICLE, STATIC | POST | VEHICLE | PLAYER | ENEMY);
     const hull = this.world.createCollider(RAPIER.ColliderDesc.cuboid(k.w / 2, k.h / 2, k.l / 2).setDensity(0).setFriction(0.25).setRestitution(0.1).setCollisionGroups(hit), body);
     this.data.set(hull.handle, { kind: "vehicle", owner });
     if (!k.bike) {

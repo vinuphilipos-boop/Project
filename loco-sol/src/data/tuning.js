@@ -45,6 +45,9 @@ export const T = {
     sight: 32, near: 5, far: 13, accuracy: 0.62, giveUp: 8,
   },
   bodies: { life: 30 },
+  day: { length: 1440, start: 10, waves: 16, perf: 19.9 }, // a day lasts 1440 s; the rest are hours on the clock
+  barrel: { back: 120 }, // seconds until a used one is replaced, out of sight
+  storm: { turn: 193, out: 178 }, // how far out the dust turns you round, and where it puts you
   drops: { life: 60, magnet: 1.6, cash: [5, 15], shells: 4 },
   waves: { first: 3, add: 1, max: 8, rest: 3, heal: 40, minSpawn: 14 }, // arena only
 
@@ -61,14 +64,14 @@ export const T = {
     ram: 5, ramDamage: 7, bullet: 0.35,
   },
   blast: { radius: 6.5, damage: 130, self: 0.5, push: 9 },
-  traffic: { speed: 11, panicSpeed: 18, panic: 7, near: 70, far: 85, hearing: 45 },
+  traffic: { speed: 11, highway: 18, panicSpeed: 18, panic: 7, near: 70, far: 85, hearing: 45, stock: 165, drop: 200 },
   crowd: { walk: 1.35, flee: 5.6, fleeTime: 5, hearing: 26, near: 85 },
 
   // Starting budgets per device class. The scaler trims from here; handling and rules never change.
   quality: {
-    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, pixels: 2, bodies: 12, draws: 300, tris: 500000, floor: 54 },
-    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, pixels: 1.5, bodies: 6, draws: 150, tris: 200000, floor: 28 },
-    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, pixels: 1.25, bodies: 6, draws: 90, tris: 100000, floor: 20 },
+    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, pixels: 2, bodies: 12, lights: 4, draws: 300, tris: 500000, floor: 54 },
+    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, pixels: 1.5, bodies: 6, lights: 2, draws: 150, tris: 200000, floor: 28 },
+    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, pixels: 1.25, bodies: 6, lights: 0, draws: 90, tris: 100000, floor: 20 },
   },
 
   difficulty: {

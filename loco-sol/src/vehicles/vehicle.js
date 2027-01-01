@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { clamp, damp, yawOf } from "../core/util.js";
 import { STATIC, VEHICLE } from "../physics/world.js";
-import { SIZE } from "../world/arena.js";
+import { SIZE } from "../world/town.js";
 import { nearestRoad } from "../world/roads.js";
 import { MODELS, TYRE, HUB, BURNT } from "./models.js";
 
@@ -38,7 +38,7 @@ export class Vehicle {
     this.axes(); this.still = 0; this.asleep = false; this.stuck = 0;
   }
   /** Back in the world after having been removed, for a rewind. */
-  rebuild() { Object.assign(this, this.g.physics.vehicle(this.k, this)); this.gone = false; this.body.setEnabled(!this.rail); }
+  rebuild() { Object.assign(this, this.g.physics.vehicle(this.k, this)); this.gone = false; this.quick = undefined; this.body.setEnabled(!this.rail); }
   axes() { this.fwd.set(0, 0, -1).applyQuaternion(this.rot); this.right.set(1, 0, 0).applyQuaternion(this.rot); this.up.set(0, 1, 0).applyQuaternion(this.rot); }
   local(x, y, z, out) { return out.set(x, y, z).applyQuaternion(this.rot).add(this.pos); }
 
@@ -48,6 +48,8 @@ export class Vehicle {
     if (this.rail) return;
     if (this.asleep) { if (this.body.isSleeping()) return; this.asleep = false; this.still = 0; }
     this.body.wakeUp();
+    const quick = this.vel.lengthSq() > 400; // extra checks against passing through walls, only when it could happen
+    if (quick !== this.quick) { this.quick = quick; this.body.enableCcd(quick); }
     const k = this.k, w = this.wheels, v = this.forward, dead = this.wreck || this.burn === 0;
     let go = this.driver && !dead ? this.throttle : 0;
     if (this.rollOn > 0) { this.rollOn -= dt; go = 0.5; }

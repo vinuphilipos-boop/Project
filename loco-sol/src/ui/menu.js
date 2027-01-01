@@ -3,6 +3,7 @@ import { S } from "../data/strings.js";
 import { settings, saveSettings } from "../core/settings.js";
 import { fullscreen } from "../core/util.js";
 import { reportText } from "./perf.js";
+import { fullMap } from "./map.js";
 
 /** Title, pause and defeat screens, plus settings. */
 export class Menu {
@@ -37,9 +38,20 @@ export class Menu {
     this.note = el("p", "note", note, c); this.note.setAttribute("role", "status");
     const row = el("div", "row", undefined, c);
     this.button(row, S.resume, () => this.g.resume(), "first");
+    if (!this.g.practice) this.button(row, S.map.open, () => this.map());
     this.button(row, S.restart, () => this.g.start(this.g.kind), "quiet");
     this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
     this.help(c); this.settings(c);
+  }
+  map() {
+    const c = this.screen("bigmap-screen", S.map.title), g = this.g;
+    el("p", "sub", S.map.time(g.day.clock), c); el("p", "note", S.map.hint, c);
+    const row = el("div", "row", undefined, c);
+    this.button(row, S.resume, () => g.resume(), "first");
+    const clear = this.button(row, S.map.clear, () => { g.hud.map.set(null); clear.hidden = true; draw(); }, "quiet");
+    this.button(row, S.map.back, () => this.pause(), "quiet");
+    clear.hidden = !g.hud.map.goal;
+    const draw = fullMap(g, c, () => { clear.hidden = false; });
   }
   down(wave, cash) {
     const c = this.screen("down", S.down);

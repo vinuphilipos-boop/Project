@@ -1,10 +1,10 @@
 // Every line of text the game shows, kept together so it can be translated later.
 export const S = {
   title: "Loco Sol",
-  stage: "Stage 3: stunts, driving and rewind",
+  stage: "Stage 4: the whole town, day and night",
   fight: "Fight the waves",
   practice: "Practice moves",
-  drive: "Drive around", driveStart: "Take any car you like",
+  drive: "Explore the town", driveStart: "Take any car you like",
   onFire: "On fire! Get out", blocked: "No room to get out",
   getIn: "Get in", getOut: "Get out", leap: "Leap", flip: "Turn it over", kmh: "km/h", carHealth: "Vehicle",
   perf: {
@@ -20,6 +20,9 @@ export const S = {
   addHome: "For full screen on iPhone: open this page in Safari, tap Share, then Add to Home Screen, and start the game from its icon.",
   rewind: "Rewind", rewinding: "Rewinding", rewindNone: "No rewinds left", rewindEmpty: "Nothing to rewind yet", rewindEarned: "Rewind earned",
   rewindOffer: (key, n) => `${key} to go back (${n})`, rewindKey: "Hold T", rewindTouch: "Hold Rewind", rewinds: (n) => `Rewinds left: ${n}`,
+  storm: "Dust storm ahead. Turn back", stormTurn: "You lost your way in the dust",
+  map: { title: "Map", open: "Map", back: "Back", clear: "Remove marker", arrived: "You've arrived", hint: "Choose a place on the map to mark it. The gold line shows the way by road.", time: (t) => `It's ${t}`,
+    places: { cantina: "Cantina", safehouse: "Safehouse", warehouse: "Warehouse", guns: "Guns", food: "Food", clothes: "Outfits", clinic: "Clinic", sheriff: "Sheriff", gas: "Gas station", church: "Church" } },
   practiceNote: "Practice has targets that don't shoot back.",
   paused: "Paused",
   resume: "Resume",
@@ -61,11 +64,12 @@ export const S = {
   controls: [
     ["W A S D", "Move"], ["Shift", "Sprint"], ["Mouse", "Aim"], ["Left button", "Fire"], ["Right button", "Focus aim"],
     ["Space", "Jump, wall-run, wall-flip"], ["C", "Slow-mo dive"], ["Q", "Roll"], ["V", "Punch, takedown"],
-    ["E", "Get in or out; leap out above 30 km/h"], ["Driving", "W S A D, Space for the handbrake"], ["R", "Reload"], ["T", "Hold to rewind, even just after going down"], ["1 2 3 or wheel", "Weapons"], ["Esc", "Pause"],
+    ["E", "Get in or out; leap out above 30 km/h"], ["Driving", "W S A D, Space for the handbrake"], ["R", "Reload"], ["T", "Hold to rewind, even just after going down"], ["1 2 3 or wheel", "Weapons"], ["M", "Map; click it to set a marker"], ["Esc", "Pause"],
   ],
   touchControls: [
     ["Left thumb", "Move; push to the edge to sprint"], ["Right thumb", "Drag to look; aim locks on by itself"],
     ["Jump", "By a wall while sprinting, runs along or up it. Again to flip off"], ["Dive", "Slow-mo dive"], ["Rewind", "Hold to go back, even just after going down"],
+    ["Small map", "Tap it for the whole town and to set a marker"],
     ["Driving", "Left thumb steers. Above 30 km/h, getting out is a slow-mo leap"],
   ],
   btn: { fire: "Fire", jump: "Jump", dive: "Dive", roll: "Roll", weapon: "Weapon", rewind: "Rewind", pause: "Pause", gas: "Go", rev: "Brake", hand: "Hand-brake", exit: "Get out" },

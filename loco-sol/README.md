@@ -3,8 +3,8 @@
 A browser-based stunt-action game: slow-mo dives, wall-runs, wall-flips and dual pistols in a sun-baked border town.
 The full plan is in [SPEC.md](../SPEC.md).
 
-**Now:** stage 3 of 8. Stunts, shooting, three vehicles to drive and leap from, placeholder streets with traffic and
-pedestrians, and rewinding the last 5 seconds, even after going down. The real town arrives in stage 4.
+**Now:** stage 4 of 8. The whole town: streets, joined-up rooftops, a hillside, a highway and three buildings to walk into,
+with traffic, townspeople, day and night, a map, and a dust storm at the edge. Police arrive in stage 5; shops open in stage 6.
 
 ## Play it
 
@@ -25,9 +25,10 @@ Phones play in landscape.
 | E | Get in or out of a vehicle. Above 30 km/h you leap out in slow-mo |
 | Driving | W S A D, Space for the handbrake, left button to shoot (aims by itself) |
 | R, 1-3, wheel | Reload, weapons |
+| M | Map. Click it to set a marker; the gold line shows the way by road |
 | T | Hold to rewind. Costs one rewind; combos of 2,500 points earn more, 3 at most. Free in practice and when driving around |
 
-On a phone: left thumb moves (push to the edge to sprint), right thumb looks, aim locks on by itself.
+On a phone: left thumb moves (push to the edge to sprint), right thumb looks, aim locks on by itself. Tap the small map for the big one.
 
 ## Full screen on a phone
 
@@ -45,7 +46,8 @@ allows, then shows whether the device meets its target in the spec, with numbers
 - Every gameplay number is in `src/data/tuning.js`, every line of text in `src/data/strings.js`.
 - Anything new that changes during play must be added to the lists at the top of `src/rewind/recorder.js`, or rewinding will miss it.
 - No build step. Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache-2.0) are in `vendor/`, unmodified.
-- The arena's layout is the list at the top of `src/world/arena.js`; the streets are in `src/world/roads.js`.
+- The town is a hand-written list in `src/world/town.js`; the streets are in `src/world/roads.js`. `town.mjs` below checks that nothing stands in a road and that everything can still be reached.
+- Light through the day is the table at the top of `src/world/day.js`.
 
 ## Check it
 
@@ -56,6 +58,7 @@ node tests/loco-sol/moves.mjs
 node tests/loco-sol/combat.mjs
 node tests/loco-sol/driving.mjs
 node tests/loco-sol/streets.mjs
+node tests/loco-sol/town.mjs
 node tests/loco-sol/rewind.mjs
 node tests/loco-sol/platform.mjs
 node tests/loco-sol/soak.mjs 1 15 waves   # random play: seed, game minutes, waves or drive

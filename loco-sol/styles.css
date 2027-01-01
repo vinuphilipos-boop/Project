@@ -17,7 +17,7 @@ button, select, input { font: inherit; }
 #boot p { max-width: 34em; margin: 0; }
 
 /* ---- HUD ---- */
-.hud, .hurt, .slowfx, .touch { position: absolute; inset: 0; pointer-events: none; }
+.hud, .hurt, .slowfx, .dust, .touch { position: absolute; inset: 0; pointer-events: none; }
 #game:not(.playing) :is(.hud, .touch) { visibility: hidden; }
 .hud { font-family: var(--display); text-shadow: 0 2px 0 rgba(42, 18, 11, .65); }
 .bars { position: absolute; left: calc(20px + var(--l)); bottom: calc(18px + var(--b)); width: min(260px, 30vw); display: grid; gap: 6px; }
@@ -51,10 +51,12 @@ button, select, input { font: inherit; }
 .tip { font-size: 22px; margin-left: -50px; white-space: nowrap; } kbd { font: inherit; padding: 0 8px; background: var(--gold); color: var(--ink); text-shadow: none; }
 .hurt { opacity: 0; background: radial-gradient(ellipse, transparent 45%, rgba(200, 51, 31, .75)); }
 .slowfx { opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse, transparent 55%, rgba(16, 90, 88, .5)); } .slowfx.on { opacity: 1; }
+.dust { opacity: 0; background: #c98d55; }
+.map { position: absolute; left: calc(20px + var(--l)); bottom: calc(96px + var(--b)); width: 168px; height: 168px; border-radius: 50%; overflow: hidden; border: 3px solid var(--paper); box-shadow: 0 0 0 2px var(--ink); background: #8a5a3c; } .map canvas { display: block; width: 100%; height: 100%; }
 .moves { position: absolute; right: calc(24px + var(--r)); top: calc(60px + var(--t)); margin: 0; padding: 0; list-style: none; text-align: right; font: 15px/1.25 var(--text); }
 .moves li { margin-bottom: 6px; } .moves b { display: block; font-size: 16px; } .moves .done { opacity: .5; } .moves .done b { text-decoration: line-through; }
 
-.speedo { position: absolute; left: calc(20px + var(--l)); bottom: calc(112px + var(--b)); display: none; font-size: 20px; } .speedo.on { display: block; }
+.speedo { position: absolute; left: calc(208px + var(--l)); bottom: calc(100px + var(--b)); display: none; font-size: 20px; } .speedo.on { display: block; }
 .speedo b { font-weight: 400; font-size: 50px; line-height: .9; margin-right: 6px; } .speedo .track { width: 130px; height: 8px; margin-top: 4px; background: rgba(42, 18, 11, .6); transform: skewX(-14deg); overflow: hidden; }
 .speedo i { display: block; height: 100%; background: var(--paper); transform-origin: left; } .speedo i.low { background: #ff5a36; }
 .fps, .perfbar { position: absolute; left: 50%; transform: translateX(-50%); font-size: 18px; } .fps { bottom: calc(4px + var(--b)); } .perfbar { top: calc(12px + var(--t)); font-size: 26px; }
@@ -95,7 +97,9 @@ button, select, input { font: inherit; }
 /* Status along the top, out from under the thumbs */
 .is-touch .hud { text-shadow: 0 0 2px var(--ink), 0 1px 3px var(--ink), 0 0 6px rgba(42, 18, 11, .5); }
 .is-touch .bars { left: calc(16px + var(--l)); top: calc(10px + var(--t)); bottom: auto; width: 150px; gap: 3px; } .is-touch .bar .label { font-size: 13px; line-height: 1; } .is-touch .bar b { font-size: 14px; } .is-touch .bar .track { height: 7px; margin-top: 2px; } .is-touch .bar.slow .track { height: 6px; }
-.is-touch .combo { left: calc(16px + var(--l)); top: calc(62px + var(--t)); } .is-touch .mult { font-size: 38px; } .is-touch .pts { font-size: 20px; } .is-touch .act { font-size: 15px; line-height: 1.2; } .is-touch .timer { margin: 4px 0; }
+.is-touch .map { left: calc(12px + var(--l)); top: calc(8px + var(--t)); bottom: auto; width: 88px; height: 88px; border-width: 2px; }
+.is-touch:not(.nomap) .bars { left: calc(110px + var(--l)); width: 112px; }
+.is-touch .combo { left: calc(16px + var(--l)); top: calc(104px + var(--t)); } .is-touch .mult { font-size: 38px; } .is-touch .pts { font-size: 20px; } .is-touch .act { font-size: 15px; line-height: 1.2; } .is-touch .timer { margin: 4px 0; }
 .is-touch .gun { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(8px + var(--t)); text-align: center; } .is-touch .gun .ammo { font-size: 26px; } .is-touch .gun .name { font-size: 13px; line-height: 1.1; white-space: nowrap; }
 .is-touch .top { right: calc(74px + var(--r)); top: calc(10px + var(--t)); font-size: 18px; line-height: 1.25; gap: 0; flex-direction: column; text-align: right; }
 .is-touch .say { top: calc(56px + var(--t)); font-size: 24px; line-height: 1.1; }
@@ -106,7 +110,8 @@ button, select, input { font: inherit; }
 .is-touch .moves { left: calc(16px + var(--l)); right: auto; top: calc(62px + var(--t)); text-align: left; font-size: 12px; line-height: 1.2; } .is-touch .moves li { margin-bottom: 5px; } .is-touch .moves b { font-size: 13px; }
 .is-touch .moves .done, .is-touch .moves li:nth-child(n + 5 of :not(.done)) { display: none; } /* the next four */
 .is-touch .combo.on ~ .moves { visibility: hidden; }
-.is-touch.mirror :is(.combo, .moves) { left: auto; right: calc(16px + var(--r)); top: calc(66px + var(--t)); text-align: right; } .is-touch.mirror .timer { margin-left: auto; } .is-touch.mirror .act { justify-content: flex-end; } .is-touch.mirror .fps { left: auto; right: calc(16px + var(--r)); }
+.is-touch.mirror .map { left: auto; right: calc(14px + var(--r)); top: calc(66px + var(--t)); } .is-touch.mirror .bars { left: calc(16px + var(--l)); width: 150px; }
+.is-touch.mirror :is(.combo, .moves) { left: auto; right: calc(16px + var(--r)); top: calc(66px + var(--t)); text-align: right; } .is-touch.mirror:not(.nomap) .combo { right: calc(112px + var(--r)); } .is-touch.mirror .timer { margin-left: auto; } .is-touch.mirror .act { justify-content: flex-end; } .is-touch.mirror .fps { left: auto; right: calc(16px + var(--r)); }
 
 /* ---- Menus ---- */
 .menu { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; display: grid; align-content: safe center; padding: calc(20px + var(--t)) calc(24px + var(--r)) calc(20px + var(--b)) calc(max(24px, 7vw) + var(--l)); background: linear-gradient(90deg, rgba(122, 34, 20, .95) 0, rgba(122, 34, 20, .88) min(520px, 70%), rgba(122, 34, 20, 0) min(900px, 130%)); }
@@ -132,5 +137,8 @@ button, select, input { font: inherit; }
 .is-touch .card:has(> .help) .row { display: grid; grid-template-columns: 1fr 1fr; } .is-touch .card:has(> .help) .go:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .is-touch .card:has(> .numbers) h1 { font-size: 27px; }
 .is-touch .numbers { font-size: 12px; overflow-wrap: anywhere; }
+.menu.bigmap-screen { background: rgba(122, 34, 20, .96); --m: min(calc(100vh - 32px - var(--t) - var(--b)), 62vw); }
+.menu.bigmap-screen .card { width: auto; max-width: 1200px; grid-template: auto auto auto 1fr / minmax(190px, 1fr) var(--m); column-gap: 26px; align-items: start; } .menu.bigmap-screen .card > * { grid-column: 1; min-width: 0; } .menu.bigmap-screen .card > .bigmap { grid-column: 2; grid-row: 1 / span 4; }
+.bigmap { width: var(--m) !important; height: var(--m) !important; cursor: crosshair; touch-action: manipulation; border: 3px solid var(--paper); } .is-touch .menu.bigmap-screen { padding-top: calc(14px + var(--t)); padding-bottom: calc(14px + var(--b)); }
 .rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .rotate .go { margin: 20px auto 0; } .sideways .rotate { display: grid; }
 @media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } #game.rewinding::after { animation: none; } }

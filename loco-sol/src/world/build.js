@@ -1,0 +1,134 @@
+import * as THREE from "three";
+import { TOWN, SIZE } from "./town.js";
+import { streets, blocks, ROAD, RING } from "./roads.js";
+import { tiltOf } from "../physics/world.js";
+
+const FACES = [
+  [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
+  [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+  [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+];
+const c = new THREE.Color(), q = new THREE.Quaternion(), p = new THREE.Vector3();
+
+/** Collects boxes and turns them into one mesh. */
+class Merger {
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
+  box(b, only = null) {
+    q.copy(tiltOf(b));
+    const half = [b.w / 2, b.h / 2, b.d / 2], mid = [b.x, b.y + b.h / 2, b.z], { pos, nor, uv, col, idx } = this;
+    for (const [n, u, v] of FACES) {
+      if (only ? n[1] !== only : n[1] < 0 && b.y < 0.05) continue; // nobody sees the underside of what stands on the ground
+      const base = pos.length / 3, size = (a) => 2 * (Math.abs(a[0]) * half[0] + Math.abs(a[1]) * half[1] + Math.abs(a[2]) * half[2]), su = size(u), sv = size(v);
+      c.set(b.color);
+      for (const [a, e] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        p.set(half[0] * (n[0] + a * u[0] + e * v[0]), half[1] * (n[1] + a * u[1] + e * v[1]), half[2] * (n[2] + a * u[2] + e * v[2])).applyQuaternion(q);
+        pos.push(p.x + mid[0], p.y + mid[1], p.z + mid[2]);
+        p.set(...n).applyQuaternion(q); nor.push(p.x, p.y, p.z); uv.push((a + 1) / 2 * su / 2, (e + 1) / 2 * sv / 2);
+        const shade = e < 0 && n[1] === 0 ? 0.8 : 1; // darker at the foot of walls
+        col.push(c.r * shade, c.g * shade, c.b * shade);
+      }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  mesh(material) {
+    const g = new THREE.BufferGeometry();
+    for (const [k, a, n] of [["position", this.pos, 3], ["normal", this.nor, 3], ["uv", this.uv, 2], ["color", this.col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    g.setIndex(this.idx);
+    const m = new THREE.Mesh(g, material); m.matrixAutoUpdate = false; return m;
+  }
+}
+
+/** The whole town: solid boxes for the physics engine, and meshes split by area so that what's out of view isn't drawn. */
+export function buildTown(scene, physics) {
+  const walls = new Map(), glass = new Map(), B = TOWN.boxes, GLASS = [...TOWN.glass], ALWAYS = [];
+  const into = (map, b, size) => { const k = `${Math.floor(b.x / size)},${Math.floor(b.z / size)}`; if (!map.has(k)) map.set(k, new Merger()); return map.get(k); };
+  const block = (b) => into(walls, b, 90).box(b);
+  for (const b of B) { physics.box(b); block(b); }
+  for (const b of TOWN.looks) block(b);
+  physics.box({ x: 0, z: 0, y: -1, w: 2 * SIZE + 4, d: 2 * SIZE + 4, h: 1, plain: true });
+  for (const [x, z, w, d] of [[0, -SIZE - 1, 420, 2], [0, SIZE + 1, 420, 2], [-SIZE - 1, 0, 2, 420], [SIZE + 1, 0, 2, 420]]) physics.box({ x, z, w, d, y: 14, h: 40, plain: true }); // nobody leaves over the top
+
+  // Houses: roof trim, doors, windows. About two windows in three light up at night.
+  let n = 0;
+  for (const b of B) if (b.house) {
+    const top = b.y + b.h;
+    for (const s of [-1, 1]) {
+      block({ x: b.x, z: b.z + s * (b.d / 2), w: b.w + 0.3, d: 0.3, h: 0.22, y: top - 0.2, color: "#9a4f38" });
+      block({ x: b.x + s * (b.w / 2), z: b.z, w: 0.3, d: b.d + 0.3, h: 0.22, y: top - 0.2, color: "#9a4f38" });
+      const z = b.z + s * (b.d / 2 + 0.03);
+      block({ x: b.x, z, w: 1.2, d: 0.08, h: 2.1, y: b.y, color: "#5b3a2a" });
+      const pane = (x, z, w, d, y) => { const g = { x, z, w, d, h: 1, y: b.y + y, color: "#3f5a63" }; if ((n++ * 7) % 11 < 7) GLASS.push(g); else block(g); };
+      for (const y of b.h > 5.2 ? [1.3, 3.9] : [1.3]) {
+        for (const k of [-1, 1]) pane(b.x + k * b.w * 0.3, z, 1.3, 0.08, y);
+        if (b.d > 9) for (const k of [-1, 1]) pane(b.x + s * (b.w / 2 + 0.03), b.z + k * b.d * 0.25, 0.08, 1.3, y);
+      }
+    }
+  }
+  for (const l of TOWN.lamps) {
+    if (l.inside) { ALWAYS.push({ x: l.x, z: l.z, w: 0.5, d: 0.5, h: 0.25, y: l.y }); continue; }
+    block({ x: l.x, z: l.z, w: 0.16, d: 0.16, h: 4.2, y: l.floor, color: "#3b3230" }); physics.box({ x: l.x, z: l.z, w: 0.16, d: 0.16, h: 4.2, y: l.floor, plain: true, post: true });
+    GLASS.push({ x: l.x, z: l.z, w: 0.42, d: 0.42, h: 0.5, y: l.y });
+  }
+  for (const g of GLASS) into(glass, g, 134).box({ ...g, color: "#ffffff" });
+
+  // The ground, then pavement and tarmac, then the paint. Each layer wins over the one below however far away it is.
+  const ground = new Merger(), roads = new Merger(), paint = new Merger();
+  const flat = (m, x, z, w, d, color) => m.box({ x, z, w, d, h: 0, y: 0, color }, 1);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) flat(ground, (i - 1.5) * 103, (j - 1.5) * 103, 103, 103, "#dfb878");
+  for (const [x0, z0, x1, z1] of blocks) { // a kerb-side strip all the way round
+    const w = x1 - x0 - 10, d = z1 - z0 - 10, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    for (const s of [-1, 1]) { flat(roads, x, z + s * (d / 2 - 2.6), w, 5.2, "#c9a06c"); flat(roads, x + s * (w / 2 - 2.6), z, 5.2, d - 10.4, "#c9a06c"); }
+  }
+  for (const s of streets) {
+    const x = (s.a.x + s.b.x) / 2, z = (s.a.z + s.b.z) / 2, across = s.a.z === s.b.z, l = Math.abs(s.b.x - s.a.x) + Math.abs(s.b.z - s.a.z), color = s.fast ? "#6a5b55" : "#7d6a5c";
+    flat(roads, x, z, across ? l - ROAD : ROAD, across ? ROAD : l - ROAD, color);
+    for (let k = -l / 2 + 9; k <= l / 2 - 9; k += 6) flat(paint, across ? x + k : x, across ? z : z + k, across ? 2.4 : 0.16, across ? 0.16 : 2.4, "#ecd9a8");
+    if (s.fast) for (const e of [-1, 1]) flat(paint, across ? x : x + e * 4.7, across ? z + e * 4.7 : z, across ? l - ROAD : 0.14, across ? 0.14 : l - ROAD, "#ecd9a8");
+  }
+  const seen = new Set();
+  for (const s of streets) for (const j of [s.a, s.b]) if (!seen.has(j)) { seen.add(j); flat(roads, j.x, j.z, ROAD, ROAD, Math.abs(j.x) === RING || Math.abs(j.z) === RING ? "#6a5b55" : "#7d6a5c"); }
+
+  const map = plaster(), solid = new THREE.MeshLambertMaterial({ vertexColors: true, map });
+  const panes = new THREE.MeshLambertMaterial({ color: "#5d7a80", emissive: "#ffb65c", emissiveIntensity: 0 });
+  const meshes = [...walls.values()].map((m) => m.mesh(solid));
+  const layers = [ground, roads, paint].map((m, i) => m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map, polygonOffset: true, polygonOffsetFactor: 3 - i, polygonOffsetUnits: (3 - i) * 4 })));
+  layers.forEach((m, i) => { m.renderOrder = 3 - i; }); // last, so the ground behind buildings is never painted
+  const inside = new Merger(); for (const g of ALWAYS) inside.box({ ...g, color: "#ffd89a" });
+  const lit = [...glass.values()].map((m) => m.mesh(panes)), bulbs = inside.mesh(new THREE.MeshBasicMaterial({ color: "#ffd89a" }));
+  for (const m of [...meshes, ...layers, ...lit]) m.receiveShadow = true;
+  scene.add(...layers, ...meshes, ...lit, bulbs, storm());
+  return { meshes, panes };
+}
+
+/** Dust hanging in front of the canyon walls. */
+function storm() {
+  const cv = document.createElement("canvas"); cv.width = 8; cv.height = 64;
+  const g = cv.getContext("2d"), f = g.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, "rgba(255,255,255,.95)"); f.addColorStop(0.45, "rgba(255,255,255,.7)"); f.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = f; g.fillRect(0, 0, 8, 64);
+  const geo = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
+  for (const [r, h] of [[190, 15], [195, 24]]) for (const [x0, z0, x1, z1] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) {
+    const b = pos.length / 3; pos.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0); uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#d9a96c", map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.name = "storm"; return mesh;
+}
+
+/** Speckled plaster with a faint line every metre, which helps the eye judge speed and distance. */
+function plaster() {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#f4f4f4"; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 700; i++) {
+    const v = 215 + ((i * 37) % 40);
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.fillRect((i * 53) % 128, (i * 97 + (i >> 3) * 31) % 128, 1 + (i % 3), 1 + (i % 2));
+  }
+  g.strokeStyle = "rgba(90,60,40,.16)"; g.strokeRect(0.5, 0.5, 64, 64); g.strokeRect(64.5, 64.5, 64, 64);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
