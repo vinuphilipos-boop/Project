@@ -13,7 +13,7 @@ export class Touch {
     this.stick = el("div", "stick", undefined, this.root); this.knob = el("i", "", undefined, this.stick);
     this.pad = el("div", "pad", undefined, this.root);
     this.buttons = {};
-    for (const [name, label] of [["fire", S.btn.fire], ["jump", S.btn.jump], ["dive", S.btn.dive], ["roll", S.btn.roll], ["melee", S.punch], ["next", S.btn.weapon]])
+    for (const [name, label] of [["fire", S.btn.fire], ["jump", S.btn.jump], ["dive", S.btn.dive], ["roll", S.btn.roll], ["melee", S.punch], ["next", S.btn.weapon], ["rewind", S.btn.rewind]])
       this.button(name, label);
     for (const [name, label, act] of [["gas", S.btn.gas], ["rev", S.btn.rev], ["hand", S.btn.hand, "jump"], ["exit", S.btn.exit, "use"]]) this.button(name, label, act);
     this.pauseBtn = el("button", "b pause", undefined, this.root);
@@ -44,7 +44,7 @@ export class Touch {
   }
   layout() {
     // Short screens get smaller buttons, and the cluster never grows into the status at the top
-    this.scale = Math.min(settings.size * Math.min(1.15, Math.max(0.84, view.h / 360)), (view.h - 76) / 225);
+    this.scale = Math.min(settings.size * Math.min(1.15, Math.max(0.84, view.h / 360)), (view.h - 76) / 257);
     this.root.style.setProperty("--size", this.scale);
     this.root.parentElement.classList.toggle("mirror", settings.mirror);
   }

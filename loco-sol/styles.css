@@ -59,6 +59,13 @@ button, select, input { font: inherit; }
 .speedo i { display: block; height: 100%; background: var(--paper); transform-origin: left; } .speedo i.low { background: #ff5a36; }
 .fps, .perfbar { position: absolute; left: 50%; transform: translateX(-50%); font-size: 18px; } .fps { bottom: calc(4px + var(--b)); } .perfbar { top: calc(12px + var(--t)); font-size: 26px; }
 
+.pip { display: inline-block !important; width: 15px; height: 11px !important; margin-left: 4px; background: var(--paper) !important; opacity: .3; clip-path: polygon(50% 0, 50% 36%, 100% 0, 100% 100%, 50% 64%, 50% 100%, 0 50%); transition: none !important; } .pip.on { background: var(--gold) !important; opacity: 1; }
+.offer { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 6px 18px; font-size: clamp(24px, 6vh, 44px); line-height: 1.1; color: var(--ink); background: var(--gold); text-shadow: none !important; } .offer:empty { display: none; } .rewinding .offer { visibility: hidden; }
+.tape { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); display: none; text-align: center; font-size: clamp(24px, 6vh, 44px); } .tape b { font-weight: 400; } .rewinding .tape { display: block; }
+.tape .track { width: 220px; height: 6px; margin: 4px auto 0; background: rgba(42, 18, 11, .6); } .tape i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
+/* Worn tape: washed-out colour and drifting lines */
+#game::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; background: repeating-linear-gradient(rgba(42, 18, 11, .2) 0 2px, transparent 2px 5px), radial-gradient(ellipse, rgba(255, 233, 191, .12) 40%, rgba(122, 34, 20, .55)); }
+#game.rewinding::after { opacity: 1; animation: tape .5s linear infinite; } @keyframes tape { to { background-position: 0 20px, 0 0; } }
 .perf :is(.gun, .pad, .say) { display: none; }
 
 /* ---- Touch ---- */
@@ -79,7 +86,8 @@ button, select, input { font: inherit; }
 .pad :is(.jump, .rev) { --x: 142; --y: 42; }
 .pad :is(.melee, .exit) { --x: 196; --y: 104; }
 .pad .next { --d: 58; --x: 104; --y: 196; }
-.pad :is(.hand, .next, .melee) { font-size: max(11px, calc(13 * var(--u))); }
+.pad .rewind { --d: 58; --x: 30; --y: 228; } .pad .off { opacity: .45; }
+.pad :is(.hand, .next, .melee, .rewind) { font-size: max(11px, calc(13 * var(--u))); }
 .touch:not(.driving) :is(.gas, .rev, .hand, .exit), .touch.driving :is(.jump, .roll, .dive, .melee, .next) { display: none; }
 .b.pause { right: calc(14px + var(--r)); top: calc(10px + var(--t)); width: 48px; height: 48px; } .b.pause::before { content: ""; width: 14px; height: 16px; border: solid var(--paper); border-width: 0 5px; }
 .mirror .pad { right: auto; left: calc(14px + var(--l)); } .mirror .pad .b { right: auto; left: calc(var(--x) * var(--u)); transform: translate(-50%, 50%); }
@@ -91,6 +99,7 @@ button, select, input { font: inherit; }
 .is-touch .gun { right: auto; left: 50%; transform: translateX(-50%); bottom: auto; top: calc(8px + var(--t)); text-align: center; } .is-touch .gun .ammo { font-size: 26px; } .is-touch .gun .name { font-size: 13px; line-height: 1.1; white-space: nowrap; }
 .is-touch .top { right: calc(74px + var(--r)); top: calc(10px + var(--t)); font-size: 18px; line-height: 1.25; gap: 0; flex-direction: column; text-align: right; }
 .is-touch .say { top: calc(56px + var(--t)); font-size: 24px; line-height: 1.1; }
+.is-touch .tape { top: calc(56px + var(--t)); font-size: 24px; } .is-touch .offer { top: calc(84px + var(--t)); font-size: 24px; } .is-touch .pip { width: 12px; height: 9px !important; margin-left: 3px; }
 .is-touch .perfbar { font-size: 20px; }
 .is-touch .speedo { left: 50%; transform: translateX(-50%); bottom: calc(8px + var(--b)); font-size: 14px; text-align: center; white-space: nowrap; } .is-touch .speedo b { font-size: 30px; margin-right: 4px; } .is-touch .speedo .track { width: 90px; height: 6px; margin-top: 2px; }
 .is-touch .fps { bottom: calc(8px + var(--b)); left: calc(16px + var(--l)); transform: none; font-size: 14px; }
@@ -124,4 +133,4 @@ button, select, input { font: inherit; }
 .is-touch .card:has(> .numbers) h1 { font-size: 27px; }
 .is-touch .numbers { font-size: 12px; overflow-wrap: anywhere; }
 .rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .rotate .go { margin: 20px auto 0; } .sideways .rotate { display: grid; }
-@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } #game.rewinding::after { animation: none; } }

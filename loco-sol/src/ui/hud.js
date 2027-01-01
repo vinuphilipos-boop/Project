@@ -28,6 +28,9 @@ export class Hud {
       return { b, fill: el("i", "", undefined, track), num: el("b", "", "", b), label };
     };
     this.health = bar("health", S.health); this.slow = bar("slow", S.slowmo);
+    this.pips = Array.from({ length: T.rewind.max }, () => el("i", "pip", undefined, this.slow.num));
+    this.tape = el("div", "tape", undefined, this.root); el("b", "", S.rewinding, this.tape); this.tapeBar = el("i", "", undefined, el("div", "track", undefined, this.tape));
+    this.offer = el("div", "offer", "", this.root); this.offer.setAttribute("role", "status");
     this.gun = el("div", "gun", undefined, this.root);
     this.ammo = el("div", "ammo", "", this.gun); this.gunName = el("div", "name", "", this.gun);
     this.top = el("div", "top", undefined, this.root);
@@ -73,6 +76,11 @@ export class Hud {
   }
   hurt(amount, from) { this.hurtT = 1; if (from) { this.from = { x: from.x, z: from.z }; this.fromT = 0.9; } }
 
+  rewinding(on) {
+    this.root.parentElement.classList.toggle("rewinding", on);
+    this.acts.replaceChildren(); this.say.classList.remove("on"); this.sayT = 0; this.fromT = this.hurtT = 0;
+  }
+
   place(node, p) {
     v.copy(p).project(this.g.cam.cam);
     const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
@@ -85,6 +93,11 @@ export class Hud {
     const g = this.g, p = g.player, w = g.weapons, c = g.combo;
     this.set("hp", Math.ceil(p.health), (n) => { this.health.fill.style.transform = `scaleX(${n / T.player.health})`; this.health.num.textContent = n; this.health.b.classList.toggle("low", n <= 30); this.health.b.setAttribute("aria-label", `${S.health} ${n}`); });
     this.set("sm", Math.round(g.slow.meter * 20), (n) => { this.slow.fill.style.transform = `scaleX(${n / 20 / T.slowmo.meter})`; });
+    const rw = g.rewind, offer = p.dead && rw.ready ? Math.ceil(g.overT) : 0;
+    this.set("tokens", rw.tokens, (n) => { this.pips.forEach((e, i) => e.classList.toggle("on", i < n)); this.slow.b.setAttribute("aria-label", `${S.slowmo}. ${S.rewinds(n)}`); });
+    this.set("canRewind", rw.ready || rw.active, (on) => g.touch.buttons.rewind.classList.toggle("off", !on));
+    this.set("offer", offer, (n) => { this.offer.textContent = n ? S.rewindOffer(g.input.touch ? S.rewindTouch : S.rewindKey, n) : ""; g.touch.buttons.rewind.classList.toggle("hot", n > 0); });
+    if (rw.active) this.tapeBar.style.transform = `scaleX(${rw.left.toFixed(3)})`;
     this.set("slowOn", g.slow.active, (on) => { this.slowEl.classList.toggle("on", on); this.slow.b.classList.toggle("on", on); });
     const ammo = w.current === "fists" ? "" : w.reloading > 0 ? S.reloading : w.current === "shotgun" ? `${w.mag.shotgun} / ${w.reserve}` : `${w.mag.pistols}`;
     this.set("ammo", ammo, (t) => { this.ammo.textContent = t; });

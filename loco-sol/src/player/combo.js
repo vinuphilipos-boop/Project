@@ -3,7 +3,7 @@ import { T } from "../data/tuning.js";
 /** Style chain: points for acts, a growing multiplier, less for repeating yourself. */
 export class Combo {
   constructor(on) { this.on = on; this.cash = 0; this.best = 0; this.reset(); }
-  reset() { this.points = 0; this.mult = 0; this.time = 0; this.last = ""; this.repeats = 0; this.sinceKill = 9; }
+  reset() { this.points = 0; this.mult = 0; this.time = 0; this.last = ""; this.repeats = 0; this.sinceKill = 9; this.next = T.rewind.earn; }
 
   act(name) {
     const C = T.combo;
@@ -14,6 +14,7 @@ export class Combo {
     this.points += gained;
     this.time = C.window;
     this.on.act(name, gained);
+    while (this.points >= this.next) { this.next *= 2; this.on.token(); }
   }
   kill(style) {
     const double = this.sinceKill < T.combo.doubleWindow;

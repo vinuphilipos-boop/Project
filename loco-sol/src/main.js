@@ -15,6 +15,7 @@ import { ChaseCamera } from "./player/camera.js";
 import { Weapons } from "./player/weapons.js";
 import { Combo } from "./player/combo.js";
 import { SlowMo } from "./player/slowmo.js";
+import { Rewind } from "./rewind/recorder.js";
 import { Thug } from "./ai/thug.js";
 import { Crowd } from "./ai/crowd.js";
 import { freeSpot } from "./ai/nav.js";
@@ -71,6 +72,7 @@ class Game {
     this.on = this.events();
     this.slow = new SlowMo((on) => { sound.slow(on); });
     this.combo = new Combo(this.on);
+    this.rewind = new Rewind(this);
     this.cam = new ChaseCamera(this);
     this.player = new Player(this);
     this.weapons = new Weapons(this);
@@ -94,6 +96,8 @@ class Game {
   }
 
   get practice() { return this.kind === "practice"; }
+  /** Nothing at stake, so rewinds are free. */
+  get sandbox() { return this.kind === "practice" || this.kind === "drive"; }
 
   applyQuality(q, pixels) {
     const sh = this.sun.shadow, size = q.shadow === 2 ? 2048 : 1024, r = q.shadow === 2 ? 42 : 24;
@@ -129,7 +133,8 @@ class Game {
       bank: (cash) => { if (cash) { this.hud.message(S.banked(cash)); sound.cash(); } },
       lost: () => { this.hud.message(S.comboLost); sound.lost(); },
       thugDown: (t, dir, knock, style) => this.knockOut(t, dir, knock, style),
-      playerDown: () => { this.combo.lose(); sound.down(); this.overT = 2; },
+      token: () => { if (this.rewind.earn()) { this.hud.message(S.rewindEarned); sound.token(); } },
+      playerDown: () => { this.combo.lose(); sound.down(); this.overT = this.rewind.ready ? T.rewind.offer : 2; },
     };
   }
 
@@ -142,6 +147,7 @@ class Game {
     for (const b of this.bodies) this.physics.removeBody(b.body);
     this.thugs = []; this.bodies = []; this.drops = []; this.fx.clear();
     this.traffic.clear(); this.crowd.clear();
+    this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = this.sandbox ? T.rewind.max : T.rewind.start;
     this.combo.reset(); this.combo.cash = 0; this.combo.best = 0;
     this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
     this.player.reset(); this.weapons.reset(); this.cam.reset(ARENA.start.yaw);
@@ -192,7 +198,7 @@ class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     this.menu.pause(note);
   }
-  toTitle(note) { this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); this.menu.title(note); }
+  toTitle(note) { this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); this.menu.title(note); }
   perfDone(report) { this.perf = null; this.mode = "title"; this.input.clear(); this.root.classList.remove("playing"); sound.stop(); this.report = report; this.menu.report(report); }
   over() {
     this.mode = "over"; this.input.clear(); this.touch.clear(); this.root.classList.remove("playing");
@@ -291,6 +297,8 @@ class Game {
   advance(real) {
     const I = this.input;
     I.now += real;
+    if (this.rewind.active) return this.rewind.tick(real);
+    if (I.take("rewind") && this.rewind.begin()) return;
     const k = this.weapons.assist(real);
     this.cam.look(I.lookX * k, I.lookY * k); I.lookX = I.lookY = 0;
     this.slow.tick(real);
@@ -321,6 +329,7 @@ class Game {
     this.bodies = this.bodies.filter((b) => b.t < T.bodies.life && Number.isFinite(b.p.y) && b.p.y > -5 || this.dropBody(b));
     this.collect(dt);
     this.waves(dt);
+    this.rewind.step(dt);
   }
 
   mayFire(t) { return this.thugs.filter((o) => o !== t && o.firing).length < difficulty().firing; }
@@ -422,7 +431,7 @@ class Game {
 
   // ---- Drawing ------------------------------------------------------------
   render(real) {
-    const dt = real * this.slow.scale, a = this.alpha;
+    const back = this.rewind.active, dt = back ? real : real * this.slow.scale, a = this.alpha;
     sound.rate = 0.55 + 0.45 * this.slow.scale;
     for (const c of this.vehicles) c.interpolate(a);
     this.player.render(a, dt);
@@ -434,7 +443,7 @@ class Game {
     // Cheap test: skip what's well behind the camera (its shadow can't matter) or lost in the haze
     const visible = (p) => { const x = p.x - eye.x, z = p.z - eye.z; return x * look.x + z * look.z > -8 && x * x + z * z < far * far; };
     for (const c of this.vehicles) if (visible(c.view)) {
-      c.render(dt, out);
+      c.render(back ? -dt * T.rewind.speed : dt, out);
       const near = Math.hypot(c.view.x - eye.x, c.view.z - eye.z) < 80;
       if (near && dt && (c.burn > 0 || c.wreck && c.wreck < 12 || c.health < T.driving.smoke) && Math.random() < 0.35) this.fx.smoke(c.k.bike ? c.view : { x: c.view.x + c.fwd.x * (c.wreck ? 0 : 1.4), y: c.view.y + 0.5, z: c.view.z + c.fwd.z * (c.wreck ? 0 : 1.4) }, c.burn > 0 || c.wreck);
     }
@@ -469,7 +478,7 @@ class Game {
       this.sun.position.copy(this.player.view).add(v.set(22, 34, 16));
     }
     const car = this.player.car;
-    sound.engine(!!car && this.mode === "play" && !this.player.dead, car ? Math.min(1, Math.abs(car.forward) / car.k.top) : 0, car ? Math.abs(car.throttle) : 0, car ? car.skid : 0);
+    sound.engine(!!car && !back && this.mode === "play" && !this.player.dead, car ? Math.min(1, Math.abs(car.forward) / car.k.top) : 0, car ? Math.abs(car.throttle) : 0, car ? car.skid : 0);
     if (this.mode !== "title") this.hud.update(real);
     this.renderer.render(this.scene, this.cam.cam);
   }

@@ -112,9 +112,9 @@ export class Physics {
   removeVehicle(v) {
     this.world.removeVehicleController(v.wheels);
     for (let i = 0; i < v.body.numColliders(); i++) this.data.delete(v.body.collider(i).handle);
-    this.world.removeRigidBody(v.body);
+    this.world.removeRigidBody(v.body); v.gone = true;
   }
 
-  removeBody(b) { this.world.removeRigidBody(b); }
+  removeBody(b) { this.world.removeRigidBody(b); b.gone = true; }
   step() { this.world.step(); }
 }

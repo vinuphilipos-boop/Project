@@ -1,7 +1,7 @@
 // Every line of text the game shows, kept together so it can be translated later.
 export const S = {
   title: "Loco Sol",
-  stage: "Stage 2: stunts, shooting and driving",
+  stage: "Stage 3: stunts, driving and rewind",
   fight: "Fight the waves",
   practice: "Practice moves",
   drive: "Drive around", driveStart: "Take any car you like",
@@ -18,6 +18,8 @@ export const S = {
   },
   qualities: { auto: "Automatic", desktop: "High", mid: "Medium", budget: "Low" },
   addHome: "For full screen on iPhone: open this page in Safari, tap Share, then Add to Home Screen, and start the game from its icon.",
+  rewind: "Rewind", rewinding: "Rewinding", rewindNone: "No rewinds left", rewindEmpty: "Nothing to rewind yet", rewindEarned: "Rewind earned",
+  rewindOffer: (key, n) => `${key} to go back (${n})`, rewindKey: "Hold T", rewindTouch: "Hold Rewind", rewinds: (n) => `Rewinds left: ${n}`,
   practiceNote: "Practice has targets that don't shoot back.",
   paused: "Paused",
   resume: "Resume",
@@ -47,24 +49,24 @@ export const S = {
   comboLost: "Combo lost",
   health: "Health", slowmo: "Slow-mo",
   moves: { dive: "Slow-mo dive", roll: "Roll", wallrun: "Wall-run", wallflip: "Wall-flip", mantle: "Climb a ledge",
-    dual: "Hit two targets at once", takedown: "Takedown", car: "Get in a vehicle", driveby: "Shoot while driving", leap: "Leap from a moving car" },
+    dual: "Hit two targets at once", takedown: "Takedown", car: "Get in a vehicle", driveby: "Shoot while driving", leap: "Leap from a moving car", rewind: "Rewind time" },
   keys: {
     dive: "C", roll: "Q", wallrun: "Shift + Space by a wall", wallflip: "Space on the wall", mantle: "Space at a ledge",
-    dual: "Shoot in slow-mo", takedown: "V on a stunned enemy", car: "E beside it", driveby: "Left button, aims by itself", leap: "E above 30 km/h",
+    dual: "Shoot in slow-mo", takedown: "V on a stunned enemy", car: "E beside it", driveby: "Left button, aims by itself", leap: "E above 30 km/h", rewind: "Hold T",
   },
   touchKeys: {
     dive: "Dive button", roll: "Roll button", wallrun: "Stick to the edge + Jump by a wall", wallflip: "Jump on the wall", mantle: "Jump at a ledge",
-    dual: "Shoot in slow-mo", takedown: "Takedown near a stunned enemy", car: "Get in button beside it", driveby: "Fire, aims by itself", leap: "Leap button above 30 km/h",
+    dual: "Shoot in slow-mo", takedown: "Takedown near a stunned enemy", car: "Get in button beside it", driveby: "Fire, aims by itself", leap: "Leap button above 30 km/h", rewind: "Hold the Rewind button",
   },
   controls: [
     ["W A S D", "Move"], ["Shift", "Sprint"], ["Mouse", "Aim"], ["Left button", "Fire"], ["Right button", "Focus aim"],
     ["Space", "Jump, wall-run, wall-flip"], ["C", "Slow-mo dive"], ["Q", "Roll"], ["V", "Punch, takedown"],
-    ["E", "Get in or out; leap out above 30 km/h"], ["Driving", "W S A D, Space for the handbrake"], ["R", "Reload"], ["1 2 3 or wheel", "Weapons"], ["Esc", "Pause"],
+    ["E", "Get in or out; leap out above 30 km/h"], ["Driving", "W S A D, Space for the handbrake"], ["R", "Reload"], ["T", "Hold to rewind, even just after going down"], ["1 2 3 or wheel", "Weapons"], ["Esc", "Pause"],
   ],
   touchControls: [
     ["Left thumb", "Move; push to the edge to sprint"], ["Right thumb", "Drag to look; aim locks on by itself"],
-    ["Jump", "By a wall while sprinting, runs along or up it. Again to flip off"], ["Dive", "Slow-mo dive"],
+    ["Jump", "By a wall while sprinting, runs along or up it. Again to flip off"], ["Dive", "Slow-mo dive"], ["Rewind", "Hold to go back, even just after going down"],
     ["Driving", "Left thumb steers. Above 30 km/h, getting out is a slow-mo leap"],
   ],
-  btn: { fire: "Fire", jump: "Jump", dive: "Dive", roll: "Roll", weapon: "Weapon", pause: "Pause", gas: "Go", rev: "Brake", hand: "Hand-brake", exit: "Get out" },
+  btn: { fire: "Fire", jump: "Jump", dive: "Dive", roll: "Roll", weapon: "Weapon", rewind: "Rewind", pause: "Pause", gas: "Go", rev: "Brake", hand: "Hand-brake", exit: "Get out" },
 };

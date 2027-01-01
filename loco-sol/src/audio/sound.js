@@ -77,6 +77,19 @@ class Sound {
   reload() { this.hiss(0.05, 3000, 0.22, { type: "bandpass" }); this.hiss(0.05, 2200, 0.26, { type: "bandpass", at: 0.28 }); }
   warn() { if (this.once("warn", 0.15)) { this.tone(0.07, 1250, 1250, 0.13, { type: "square", pitch: 1 }); this.tone(0.07, 1600, 1600, 0.13, { type: "square", at: 0.09, pitch: 1 }); } }
   slow(on) { this.tone(0.5, on ? 420 : 110, on ? 70 : 380, 0.28, { pitch: 1 }); }
+  /** Tape running backwards: a rising, fluttering whine for as long as it lasts. */
+  rewind(on) {
+    const c = this.ctx; if (!c) return;
+    if (this.tape) { const { g, parts } = this.tape; g.gain.setTargetAtTime(0, c.currentTime, 0.05); for (const p of parts) p.stop(c.currentTime + 0.3); this.tape = null; this.tone(0.25, 900, 180, 0.25, { pitch: 1 }); }
+    if (!on || c.state !== "running") return;
+    const t = c.currentTime, g = c.createGain(), f = c.createBiquadFilter(), n = c.createBufferSource(), o = c.createOscillator(), w = c.createOscillator(), d = c.createGain();
+    n.buffer = this.noise; n.loop = true; f.type = "bandpass"; f.Q.value = 4; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(3200, t + 2.5);
+    o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.linearRampToValueAtTime(760, t + 2.5); w.frequency.value = 17; d.gain.value = 90;
+    w.connect(d).connect(o.frequency); d.connect(f.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.08);
+    n.connect(f).connect(g); o.connect(g); g.connect(this.out); for (const p of [n, o, w]) p.start(t);
+    this.tape = { g, parts: [n, o, w] };
+  }
+  token() { for (const [i, f] of [523, 784, 1046, 1568].entries()) this.tone(0.3, f, f, 0.14, { type: "triangle", at: i * 0.07, pitch: 1 }); }
   act(mult) { // climbs a scale as the multiplier grows
     const f = 392 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(mult, 10) - 1] / 12);
     this.tone(0.22, f, f, 0.16, { type: "triangle", pitch: 1 }); this.tone(0.25, f * 1.5, f * 1.5, 0.08, { type: "triangle", at: 0.05, pitch: 1 });

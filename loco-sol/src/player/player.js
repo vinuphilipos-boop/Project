@@ -26,7 +26,7 @@ export class Player {
     this.health = P.health; this.sinceHurt = 99; this.still = 0;
     this.state = "move"; this.t = 0; this.time = 0; this.yaw = s.yaw; this.viewYaw = s.yaw; this.phase = 0;
     this.grounded = true; this.airT = 0; this.peak = 0; this.airDive = false; this.wantWall = 0;
-    this.invuln = 0; this.rollWait = 0; this.stumbleAfter = 0;
+    this.invuln = 0; this.grace = 0; this.rollWait = 0; this.stumbleAfter = 0;
     this.wall = null; this.usedWalls = new Set();
     this.punch = -1; this.punchT = 9; this.target = null; this.low = false;
     this.car = null; this.leapt = false; this.struck = 0; this.col.setEnabled(true);
@@ -92,7 +92,7 @@ export class Player {
   }
 
   hurt(amount, from, fatal = false) {
-    if (this.dead || (!fatal && this.invuln > 0)) return;
+    if (this.dead || this.grace > 0 || (!fatal && this.invuln > 0)) return;
     this.health -= amount; this.sinceHurt = 0;
     this.g.on.hurt(amount, from);
     if (this.health <= 0) this.die(from);
@@ -114,7 +114,7 @@ export class Player {
     const I = this.g.input, w = this.wish();
     this.prev.copy(this.pos);
     this.t += dt; this.time += dt; this.punchT += dt; this.sinceHurt += dt;
-    this.invuln = Math.max(0, this.invuln - dt); this.struck = Math.max(0, this.struck - dt);
+    this.invuln = Math.max(0, this.invuln - dt); this.grace = Math.max(0, this.grace - dt); this.struck = Math.max(0, this.struck - dt);
     this.rollWait = Math.max(0, this.rollWait - dt);
     this.wantWall = Math.max(0, this.wantWall - dt);
     if (!this.dead && this.health < P.regenTo && this.sinceHurt > P.regenDelay)
@@ -577,7 +577,7 @@ export class Player {
     }
     f.pose(pose, rate, dt);
     f.gun = W.current === "fists" || this.state === "mantle" ? "none" : W.current;
-    const aim = W.aiming && (!this.car || W.locks[0]) && this.canShoot && W.current !== "fists" && this.punchT > 0.26;
+    const aim = W.aiming && !this.g.rewind.active && (!this.car || W.locks[0]) && this.canShoot && W.current !== "fists" && this.punchT > 0.26;
     f.aimR = aim ? W.aimAt[0] : null;
     f.aimL = aim && W.current === "pistols" ? W.aimAt[1] : null;
     if (this.car) { // sit in the vehicle as drawn, leaning with it

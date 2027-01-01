@@ -37,6 +37,8 @@ export class Vehicle {
     this.pos.copy(t); this.prev.copy(t); this.rot.copy(r); this.prevRot.copy(r); this.view.copy(t); this.viewRot.copy(r); this.vel.set(0, 0, 0);
     this.axes(); this.still = 0; this.asleep = false; this.stuck = 0;
   }
+  /** Back in the world after having been removed, for a rewind. */
+  rebuild() { Object.assign(this, this.g.physics.vehicle(this.k, this)); this.gone = false; this.body.setEnabled(!this.rail); }
   axes() { this.fwd.set(0, 0, -1).applyQuaternion(this.rot); this.right.set(1, 0, 0).applyQuaternion(this.rot); this.up.set(0, 1, 0).applyQuaternion(this.rot); }
   local(x, y, z, out) { return out.set(x, y, z).applyQuaternion(this.rot).add(this.pos); }
 

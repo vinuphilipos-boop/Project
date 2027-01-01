@@ -19,7 +19,7 @@ export class Thug {
     this.fig = new Figure({ skin: pick(["#a86f48", "#c48a5e", "#8c5a3b"]), shirt: pick(SHIRTS), trim: "#c9733a", trousers: "#4b3b30", hair: "#231a16", hat: pick(["#5a4030", "#39312d", null]), boots: "#2c1e16" });
     this.fig.gun = "pistol";
     this.pos = new THREE.Vector3(at.x, 0.02, at.z); this.prev = this.pos.clone(); this.view = this.pos.clone();
-    this.col = game.physics.capsule(K.radius, K.height, ENEMY, this);
+    this.col = this.capsule();
     this.health = K.health; this.dead = false; this.held = false; this.low = false;
     this.style = rnd() < 0.5 ? "rush" : "cover";
     this.yaw = this.viewYaw = yawOf(-at.x, -at.z);
@@ -31,6 +31,7 @@ export class Thug {
     this.place();
   }
   get height() { return this.low ? K.lowHeight : K.height; }
+  capsule() { return this.g.physics.capsule(K.radius, K.height, ENEMY, this); }
   get finishable() { return !this.dead && !this.held && (this.stun > 0 || this.health <= K.health * T.takedown.lowHealth); }
   get firing() { return this.fireT >= 0; }
   chest(out) { return out.set(this.pos.x, this.pos.y + this.height * 0.7, this.pos.z); }
@@ -60,7 +61,7 @@ export class Thug {
   die(dir, knock, style) {
     if (this.dead) return;
     this.dead = true; this.fireT = -1;
-    this.g.physics.remove(this.col);
+    this.g.physics.remove(this.col); this.gone = true;
     this.g.on.thugDown(this, dir, knock, style);
   }
 

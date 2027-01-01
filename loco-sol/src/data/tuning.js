@@ -36,6 +36,9 @@ export const T = {
     points: { kill: 25, dive: 100, wall: 150, double: 200, takedown: 150, leap: 250, blast: 100, ram: 25 },
   },
 
+  // length: seconds of play kept. least: the least worth going back. shortest: a quick tap still goes this far.
+  rewind: { length: 5, every: 1 / 20, speed: 2.8, least: 0.5, shortest: 1, offer: 3, grace: 1.5, start: 1, max: 3, earn: 2500 },
+
   thug: {
     health: 60, speed: 4.1, radius: 0.4, height: 1.7, lowHeight: 0.95, damage: 9,
     windup: 0.55, firstWindup: 0.85, shotGap: 0.3, burst: [2, 3], rest: [1.1, 2.3],
