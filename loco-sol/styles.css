@@ -123,5 +123,5 @@ button, select, input { font: inherit; }
 .is-touch .card:has(> .help) .row { display: grid; grid-template-columns: 1fr 1fr; } .is-touch .card:has(> .help) .go:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .is-touch .card:has(> .numbers) h1 { font-size: 27px; }
 .is-touch .numbers { font-size: 12px; overflow-wrap: anywhere; }
-.rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .sideways .rotate { display: grid; }
+.rotate { display: none; position: absolute; inset: 0; place-content: center; text-align: center; padding: 30px; background: #8f2f1d; font: 34px/1.1 var(--display); } .rotate .go { margin: 20px auto 0; } .sideways .rotate { display: grid; }
 @media (prefers-reduced-motion: reduce) { .act { animation-timing-function: step-end; } .slowfx, .say, .combo { transition: none; } }

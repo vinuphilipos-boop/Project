@@ -1,6 +1,7 @@
 import { el } from "./hud.js";
 import { S } from "../data/strings.js";
 import { settings, saveSettings } from "../core/settings.js";
+import { fullscreen } from "../core/util.js";
 import { reportText } from "./perf.js";
 
 /** Title, pause and defeat screens, plus settings. */
@@ -94,6 +95,10 @@ export class Menu {
       const i = line(key, el("input")); i.type = "checkbox"; i.checked = settings[key];
       i.addEventListener("change", () => { settings[key] = i.checked; changed(); });
     };
+    if (fullscreen.able) { // a phone remembers the choice; on a computer it's just a switch
+      const i = line("full", el("input")), touch = this.g.input.touch; i.type = "checkbox"; i.checked = touch ? settings.full : fullscreen.on;
+      i.addEventListener("change", () => { if (touch) { settings.full = i.checked; changed(); } if (i.checked) this.g.fill(); else fullscreen.leave(); });
+    }
     slide("sens", 0.3, 2.5); slide("volume", 0, 1); tick("invert"); tick("assist"); tick("shake"); tick("fps");
     if (this.g.input.touch) { slide("size", 0.8, 1.4); tick("mirror"); }
   }

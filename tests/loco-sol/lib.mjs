@@ -27,6 +27,10 @@ export async function open({ phone = false, query = "seed=7", storage } = {}) {
   const ctx = await browser.newContext(phone ? { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true } : { viewport: { width: 1000, height: 600 } });
   if (storage) await ctx.addInitScript((s) => { for (const k in s) localStorage.setItem(k, s[k]); }, storage);
   const page = await ctx.newPage();
+  // The browser can't be resized while the game has it full screen
+  const size = page.setViewportSize.bind(page);
+  page.setViewportSize = async (v) => { await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 120)); if (document.fullscreenElement) { // a request may still be on its way
+      await document.exitFullscreen(); await new Promise((r) => setTimeout(r, 120)); } }); return size(v); };
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.stack || String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });

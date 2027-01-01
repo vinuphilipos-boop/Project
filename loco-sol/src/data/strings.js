@@ -38,7 +38,7 @@ export const S = {
   punch: "Punch",
   settings: "Settings",
   set: { difficulty: "Difficulty", sens: "Look speed", volume: "Volume", invert: "Invert up/down", assist: "Aim assist",
-    shake: "Camera shake", size: "Button size", mirror: "Left-handed buttons", quality: "Graphics", fps: "Show frame rate" },
+    shake: "Camera shake", size: "Button size", mirror: "Left-handed buttons", quality: "Graphics", full: "Full screen", fps: "Show frame rate" },
   diff: { easy: "Easy", normal: "Normal", hard: "Hard" },
   weapons: { fists: "Fists", pistols: "Dual pistols", shotgun: "Shotgun" },
   acts: { kill: "Kill", dive: "Dive kill", wall: "Wall-flip kill", double: "Double kill", takedown: "Takedown", leap: "Car-leap kill", blast: "Explosion", ram: "Run over" },

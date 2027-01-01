@@ -4,7 +4,7 @@ import { S } from "./data/strings.js";
 import { Input, BINDINGS } from "./core/input.js";
 import { seed, rnd, range, int } from "./core/random.js";
 import { settings } from "./core/settings.js";
-import { clamp } from "./core/util.js";
+import { clamp, view, fullscreen } from "./core/util.js";
 import { Physics, loadPhysics } from "./physics/world.js";
 import { BoxBatch } from "./world/batch.js";
 import { buildArena, ARENA } from "./world/arena.js";
@@ -36,7 +36,7 @@ class Game {
     this.input = new Input();
     this.mode = "title"; // title, play, paused, over
     this.kind = "waves"; // waves, practice, drive, perf
-    this.streets = false; this.wave = 0; this.pocket = 0; this.clock = 0; this.perf = null;
+    this.streets = false; this.fullAt = -1e9; this.wave = 0; this.pocket = 0; this.clock = 0; this.perf = null;
     this.thugs = []; this.bodies = []; this.drops = []; this.vehicles = []; this.mine = null;
     this.cost = { physics: 0, logic: 0, draw: 0 }; this.alarmed = 0;
     this.acc = 0; this.alpha = 1; this.lastTime = 0; this.spin = 0;
@@ -81,6 +81,10 @@ class Game {
     this.hud = new Hud(this, root);
     this.menu = new Menu(this, root);
     this.rotate = document.createElement("div"); this.rotate.className = "rotate"; this.rotate.textContent = S.rotate; root.append(this.rotate);
+    if (fullscreen.able) { // also turns the picture, for phones with rotation locked
+      const b = document.createElement("button"); b.className = "go"; b.type = "button"; b.textContent = S.set.full;
+      b.addEventListener("click", () => this.fill()); this.rotate.append(b);
+    }
 
     this.listen();
     this.resize();
@@ -151,7 +155,9 @@ class Game {
     if (kind === "drive") this.hud.message(S.driveStart);
     this.resume();
   }
+  fill() { this.fullAt = performance.now(); return fullscreen.enter(); }
   resume() {
+    if (this.input.touch && settings.full) this.fill();
     if (this.sideways()) return;
     if (!this.input.touch && !this.freeMouse && this.kind !== "perf" && document.pointerLockElement !== this.canvas) return this.capture();
     sound.start();
@@ -193,7 +199,7 @@ class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     this.menu.down(this.wave, this.combo.cash + this.pocket);
   }
-  sideways() { return this.input.touch && innerHeight > innerWidth; }
+  sideways() { return this.input.touch && view.h > view.w; }
   setTouch(on) { this.input.touch = on; this.root.classList.toggle("is-touch", on); }
   settingsChanged() {
     sound.volume(); this.touch.layout();
@@ -247,14 +253,20 @@ class Game {
     });
     document.addEventListener("pointerlockerror", () => this.refused());
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.pause(); });
-    addEventListener("blur", () => this.pause());
+    addEventListener("blur", () => { if (performance.now() - this.fullAt > 1000) this.pause(); }); // going full screen can blur for a moment
     addEventListener("resize", () => this.resize());
+    new ResizeObserver(() => { if (this.root.clientWidth !== view.w || this.root.clientHeight !== view.h) this.resize(); }).observe(this.root);
     for (const t of ["contextmenu", "gesturestart", "dblclick", "selectstart"]) document.addEventListener(t, (e) => e.preventDefault());
     this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.pause(S.contextLost); });
   }
   resize() {
-    this.cam.cam.aspect = innerWidth / innerHeight; this.cam.cam.updateProjectionMatrix();
-    this.renderer.setSize(innerWidth, innerHeight);
+    // Measure the element itself: after a turn, some phones report the window's old size
+    const w = this.root.clientWidth, h = this.root.clientHeight;
+    if (!w || !h) return;
+    view.w = w; view.h = h;
+    this.cam.cam.aspect = w / h; this.cam.cam.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false); // the style sheet stretches the picture to the edges
+    this.touch.layout();
     const s = this.sideways();
     this.root.classList.toggle("sideways", s);
     if (s) this.pause();

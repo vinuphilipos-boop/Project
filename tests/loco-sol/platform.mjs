@@ -77,6 +77,13 @@ let r;
   check("turning to portrait pauses and asks to rotate", await page.isVisible(".rotate") && await page.evaluate(() => g.mode === "paused"));
   await page.setViewportSize({ width: 740, height: 360 }); await page.tap("text=Resume"); await page.waitForTimeout(200);
   check("and carries on afterwards", await page.evaluate(() => g.mode === "play"));
+  check("starting on a phone goes full screen", await page.evaluate(() => !!document.fullscreenElement));
+  r = await page.evaluate(async () => { // a size change that no window event announces, as after some phone turns
+    const e = document.getElementById("game"), c = g.canvas, out = []; 
+    for (const [w, h] of [[700, 300], [820, 340]]) { e.style.cssText = `right:auto;bottom:auto;width:${w}px;height:${h}px`; await new Promise((r) => setTimeout(r, 150)); const b = c.getBoundingClientRect(); out.push([b.width, b.height, +g.cam.cam.aspect.toFixed(2), +(c.width / c.height).toFixed(2)]); }
+    e.style.cssText = ""; await new Promise((r) => setTimeout(r, 150)); const b = c.getBoundingClientRect(); out.push([b.width === innerWidth, b.height === innerHeight]); return out;
+  });
+  check("the picture always fills its area, undistorted", JSON.stringify(r) === "[[700,300,2.33,2.33],[820,340,2.41,2.41],[true,true]]", r);
   check("no errors on a phone", !errors.length, errors.join("\n"));
   await close();
 }

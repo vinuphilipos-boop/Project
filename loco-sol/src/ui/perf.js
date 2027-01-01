@@ -1,3 +1,4 @@
+import { view } from "../core/util.js";
 import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { S } from "../data/strings.js";
@@ -52,7 +53,7 @@ export class PerfTest {
     const avg = this.sec.reduce((x, y) => x + y, 0) / (this.sec.length || 1), low = sorted[Math.floor(sorted.length * 0.05)] || 0, tail = this.sec.slice(-60);
     const physics = s.physics / s.n, mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
     const r = { cls: q.name, minutes: this.minutes, avg, low, end: tail.reduce((x, y) => x + y, 0) / (tail.length || 1), physics, peak: this.peakPhysics, logic: s.logic / s.n, draw: s.draw / s.n,
-      draws: s.draws, tris: s.tris, mem, screen: `${innerWidth}x${innerHeight} @${devicePixelRatio}`, ...q.state, changes: q.log.length };
+      draws: s.draws, tris: s.tris, mem, screen: `${view.w}x${view.h} @${devicePixelRatio}`, ...q.state, changes: q.log.length };
     r.checks = [["fps", low >= b.floor], ["physics", physics <= 8], ["draws", s.draws <= b.draws], ["tris", s.tris <= b.tris]];
     r.pass = r.checks.every((c) => c[1]);
     return r;

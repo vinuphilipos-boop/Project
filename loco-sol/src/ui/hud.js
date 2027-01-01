@@ -1,3 +1,4 @@
+import { view } from "../core/util.js";
 import * as THREE from "three";
 import { S } from "../data/strings.js";
 import { T } from "../data/tuning.js";
@@ -76,7 +77,7 @@ export class Hud {
     v.copy(p).project(this.g.cam.cam);
     const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
     node.style.display = on ? "block" : "none";
-    if (on) node.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - v.y) / 2 * innerHeight).toFixed(1)}px)`;
+    if (on) node.style.transform = `translate(${((v.x + 1) / 2 * view.w).toFixed(1)}px, ${((1 - v.y) / 2 * view.h).toFixed(1)}px)`;
     return on;
   }
 
@@ -106,9 +107,9 @@ export class Hud {
     const arrow = (at, hit) => {
       if (n > 3) return;
       const a = Math.atan2(-(at.x - p.pos.x), -(at.z - p.pos.z)) - g.cam.yaw, e = this.arrows[n++];
-      const r = Math.min(innerWidth, innerHeight) * 0.3;
+      const r = Math.min(view.w, view.h) * 0.3;
       e.style.display = "block"; e.classList.toggle("hit", hit);
-      e.style.transform = `translate(${innerWidth / 2 - Math.sin(a) * r}px, ${innerHeight / 2 - Math.cos(a) * r}px) rotate(${-a}rad)`;
+      e.style.transform = `translate(${view.w / 2 - Math.sin(a) * r}px, ${view.h / 2 - Math.cos(a) * r}px) rotate(${-a}rad)`;
     };
     if ((this.fromT -= real) > 0) arrow(this.from, true);
     for (const t of g.thugs) if (t.firing && !t.dead) {

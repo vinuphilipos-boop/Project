@@ -1,3 +1,4 @@
+import { view } from "../core/util.js";
 import { el } from "./hud.js";
 import { S } from "../data/strings.js";
 import { settings } from "../core/settings.js";
@@ -22,7 +23,6 @@ export class Touch {
     this.root.addEventListener("pointerdown", (e) => this.down(e));
     addEventListener("pointermove", (e) => this.moved(e), { passive: true });
     for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => this.up(e));
-    addEventListener("resize", () => this.layout());
     this.layout();
   }
   button(name, label, act = name) {
@@ -44,7 +44,7 @@ export class Touch {
   }
   layout() {
     // Short screens get smaller buttons, and the cluster never grows into the status at the top
-    this.scale = Math.min(settings.size * Math.min(1.15, Math.max(0.84, innerHeight / 360)), (innerHeight - 76) / 225);
+    this.scale = Math.min(settings.size * Math.min(1.15, Math.max(0.84, view.h / 360)), (view.h - 76) / 225);
     this.root.style.setProperty("--size", this.scale);
     this.root.parentElement.classList.toggle("mirror", settings.mirror);
   }
@@ -59,7 +59,7 @@ export class Touch {
       this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, a, b });
       return;
     }
-    const left = e.clientX < innerWidth * 0.42;
+    const left = e.clientX < view.w * 0.42;
     if (left !== settings.mirror && !this.move) {
       this.move = { id: e.pointerId, x: e.clientX, y: e.clientY };
       this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
