@@ -28,6 +28,11 @@ Phones play in landscape.
 
 On a phone: left thumb moves (push to the edge to sprint), right thumb looks, aim locks on by itself.
 
+## Full screen on a phone
+
+Android goes full screen when play starts. iPhone browsers don't allow that: open the game's own address in Safari, tap
+**Share**, then **Add to Home Screen**, and start it from the icon.
+
 ## Performance test
 
 Choose **Performance test** on the title screen. It plays itself for 1 or 15 minutes in the busiest scene the device class

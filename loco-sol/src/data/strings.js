@@ -17,6 +17,7 @@ export const S = {
     help: "Send these numbers back and they decide how stage 2 passes.",
   },
   qualities: { auto: "Automatic", desktop: "High", mid: "Medium", budget: "Low" },
+  addHome: "For full screen on iPhone: open this page in Safari, tap Share, then Add to Home Screen, and start the game from its icon.",
   practiceNote: "Practice has targets that don't shoot back.",
   paused: "Paused",
   resume: "Resume",

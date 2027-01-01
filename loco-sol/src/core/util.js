@@ -13,6 +13,8 @@ export const view = { w: innerWidth || 1, h: innerHeight || 1 };
 export const fullscreen = {
   get able() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); },
   get on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  /** An iPhone showing the page in a browser: only a Home Screen icon gets rid of the bars. Not inside another page, where the icon would open that one. */
+  get needsIcon() { return /iPhone|iPod/.test(navigator.userAgent) && !this.able && !navigator.standalone && self === top; },
   /** Only works from a tap or a click. Never throws. */
   async enter() {
     if (!this.able || this.on) return;

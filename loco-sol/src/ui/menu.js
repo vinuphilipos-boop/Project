@@ -29,7 +29,7 @@ export class Menu {
     this.button(row, S.drive, () => this.g.start("drive"));
     this.button(row, S.practice, () => this.g.start("practice"), "quiet");
     this.button(row, S.perf.title, () => this.perf(), "quiet");
-    el("p", "note", note || S.practiceNote, c);
+    el("p", "note", note || (fullscreen.needsIcon ? S.addHome : S.practiceNote), c);
     this.help(c); this.settings(c);
   }
   pause(note = "") {
