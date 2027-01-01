@@ -58,10 +58,10 @@ export class Figure {
     for (const key of KEYS) this.p[key] += ((target[key] || 0) - this.p[key]) * k;
   }
 
-  update(x, y, z, yaw) {
+  update(x, y, z, yaw, rot = null) {
     const p = this.p;
     this.root.position.set(x, y, z);
-    this.root.rotation.set(0, yaw, 0);
+    if (rot) this.root.quaternion.copy(rot); else this.root.rotation.set(0, yaw, 0);
     this.tilt.position.y = 0.9 + p.lift;
     this.tilt.rotation.set(p.pitch + this.spin, 0, p.roll);
     this.torso.rotation.set(p.tP, p.tY, 0);
@@ -126,6 +126,8 @@ export const POSES = {
   stunned: (t) => ({ tP: -0.45 + Math.sin(t * 5) * 0.1, roll: Math.sin(t * 3) * 0.14, hP: -0.4, aLz: 0.3, aRz: 0.3, lift: -0.1, lLx: 0.35, kL: -0.6, lRx: 0.2, kR: -0.5 }),
   limp: { aLz: 1.2, aRz: 0.9, eL: 0.4, eR: 0.7, lLx: 0.3, kL: -0.6, lLz: 0.3, lRz: 0.25, kR: -0.2, hP: 0.4 },
   flail: (t) => ({ aLz: 1.5 + Math.sin(t * 19) * 0.7, aRz: 1.5 + Math.cos(t * 17) * 0.7, lLx: Math.sin(t * 15) * 0.9, lRx: Math.cos(t * 16) * 0.9, kL: -0.7, kR: -0.9, hP: 0.4 }),
+  sit: { lLx: 1.45, kL: -1.1, lRx: 1.45, kR: -1.1, lLz: 0.08, lRz: 0.08, aLx: 1.15, aRx: 1.15, eL: 0.3, eR: 0.3, tP: 0.1 },
+  straddle: { lLx: 0.95, kL: -1.35, lRx: 0.95, kR: -1.35, lLz: 0.28, lRz: 0.28, aLx: 1.15, aRx: 1.15, aLz: 0.12, aRz: 0.12, eL: 0.15, eR: 0.15, tP: -0.38, hP: 0.3 },
   punch: [
     { aRx: 1.55, aRz: -0.2, eR: 0, aLx: 0.9, eL: 1.8, tY: 0.5, tP: -0.2, lLx: 0.5, kL: -0.5, lRx: -0.4 },
     { aLx: 1.55, aLz: -0.2, eL: 0, aRx: 0.9, eR: 1.8, tY: -0.5, tP: -0.2, lRx: 0.5, kR: -0.5, lLx: -0.4 },

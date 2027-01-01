@@ -14,6 +14,7 @@ export class Touch {
     this.buttons = {};
     for (const [name, label] of [["fire", S.btn.fire], ["jump", S.btn.jump], ["dive", S.btn.dive], ["roll", S.btn.roll], ["melee", S.punch], ["next", S.btn.weapon]])
       this.button(name, label);
+    for (const [name, label, act] of [["gas", S.btn.gas], ["rev", S.btn.rev], ["hand", S.btn.hand, "jump"], ["exit", S.btn.exit, "use"]]) this.button(name, label, act);
     this.pauseBtn = el("button", "b pause", undefined, this.root);
     this.pauseBtn.setAttribute("aria-label", S.btn.pause);
     this.pauseBtn.addEventListener("click", () => game.pause());
@@ -23,28 +24,36 @@ export class Touch {
     for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => this.up(e));
     this.layout();
   }
-  button(name, label) {
+  button(name, label, act = name) {
     const b = el("button", `b ${name}`, label, this.pad);
-    b.dataset.a = name; b.tabIndex = -1;
+    b.dataset.a = act; b.tabIndex = -1;
     this.buttons[name] = b;
   }
-  context(on) {
-    this.buttons.melee.textContent = on ? S.takedown : S.punch;
-    this.buttons.melee.classList.toggle("hot", on);
+  /** The one button whose job depends on what's nearby. */
+  context(what) {
+    const b = this.buttons.melee;
+    b.textContent = { takedown: S.takedown, enter: S.getIn }[what] || S.punch;
+    b.dataset.a = what === "enter" ? "use" : "melee";
+    b.classList.toggle("hot", !!what);
+  }
+  driving(on, fast, flip) {
+    this.root.classList.toggle("driving", on);
+    this.buttons.exit.textContent = fast ? S.leap : S.btn.exit; this.buttons.exit.classList.toggle("hot", fast);
+    this.buttons.hand.textContent = flip ? S.flip : S.btn.hand; this.buttons.hand.classList.toggle("hot", flip);
   }
   layout() {
     this.root.style.setProperty("--size", settings.size);
     this.root.classList.toggle("mirror", settings.mirror);
   }
   down(e) {
-    if (this.g.mode !== "play" || e.target === this.pauseBtn) return;
+    if (this.g.mode !== "play" || this.g.kind === "perf" || e.target === this.pauseBtn) return;
     e.preventDefault();
-    const a = e.target.closest?.(".b")?.dataset.a;
+    const b = e.target.closest?.(".b"), a = b?.dataset.a;
     if (a) {
       this.g.input.press(a);
-      e.target.closest(".b").classList.add("on");
+      b.classList.add("on");
       // Every button can also be dragged to look, so firing never locks the camera
-      this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, a });
+      this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, a, b });
       return;
     }
     const left = e.clientX < innerWidth * 0.42;
@@ -79,7 +88,8 @@ export class Touch {
     const d = this.looks.get(e.pointerId);
     if (!d) return;
     this.looks.delete(e.pointerId);
-    if (d.a && ![...this.looks.values()].some((o) => o.a === d.a)) { I.release(d.a); this.buttons[d.a].classList.remove("on"); }
+    if (d.a && ![...this.looks.values()].some((o) => o.a === d.a)) { I.release(d.a); }
+    d.b?.classList.remove("on");
   }
   clear() {
     this.move = null; this.looks.clear(); this.stick.classList.remove("on", "sprint");

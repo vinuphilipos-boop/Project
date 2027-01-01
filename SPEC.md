@@ -2,7 +2,7 @@
 
 A browser-based, open-world, third-person action game. The player shoots, dives, wall-runs and drives through a sun-baked border town to win back the family cantina. It is inspired by the stunt gunplay of *Total Overdose* and the free-roaming chaos of *GTA*, with an original world, characters, names, music and art.
 
-**Status:** agreed in interview. Stage 1 is built in `loco-sol/` and waiting for its feel test on a desktop and a phone. Items marked **[A]** are assumptions made while writing, not choices the owner made. Change them freely. All numbers are starting values for tuning unless listed in section 2.
+**Status:** agreed in interview. Stages 1 and 2 are built in `loco-sol/`. Stage 2 passes once its performance test holds on a real budget Android. Items marked **[A]** are assumptions made while writing, not choices the owner made. Change them freely. All numbers are starting values for tuning unless listed in section 2.
 
 ---
 
@@ -393,7 +393,8 @@ loco-sol/
   src/
     main.js   game loop, states, startup
     core/     input, time, events, seeded random, object pools, quality scaler
-    physics/  world, character controller, vehicles, collision groups
+    physics/  world, character movement, collision groups
+    vehicles/ handling, damage, models, traffic
     player/   moves, camera, aiming, combo
     ai/       enemies, civilians, traffic, police, helicopter, navigation
     world/    town data, mesh builders, day cycle, streaming

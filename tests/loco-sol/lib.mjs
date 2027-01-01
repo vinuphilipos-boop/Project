@@ -37,11 +37,11 @@ export async function open({ phone = false, query = "seed=7", storage } = {}) {
     const g = window.g = __loco.game;
     window.T = __loco.T;
     window.begin = (practice = true) => {
-      g.manual = true; g.freeMouse = true; g.mode = "title"; g.start(practice); g.waveRest = practice ? 1e9 : 0; g.cam.reset(0); adv(0.1);
+      g.manual = true; g.freeMouse = true; g.mode = "title"; g.quality.use("desktop"); g.start(practice ? "practice" : "waves"); g.traffic.clear(); g.waveRest = practice ? 1e9 : 0; g.cam.reset(0); adv(0.1);
     };
     window.adv = (s, each) => {
       for (let i = 0, n = Math.round(s * 60); i < n && g.mode === "play"; i++) {
-        g.advance(1 / 60); g.player.render(g.alpha, 1 / 60); for (const t of g.thugs) t.render(g.alpha, 1 / 60); g.cam.update(1 / 60);
+        g.advance(1 / 60); for (const v of g.vehicles) v.interpolate(g.alpha); g.player.render(g.alpha, 1 / 60); for (const t of g.thugs) t.render(g.alpha, 1 / 60); g.cam.update(1 / 60);
         if (each?.()) break;
       }
     };

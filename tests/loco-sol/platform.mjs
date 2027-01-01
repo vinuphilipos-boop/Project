@@ -41,13 +41,16 @@ let r;
   check("fire, drag to look and run all at once", r[0] && r[1] && r[2] > yaw + 0.1, [yaw, ...r]);
   await touch("touchEnd");
   check("lifting both thumbs releases everything", await page.evaluate(() => !g.input.held.size && !g.input.stick.y));
-  r = await page.evaluate(() => {
-    const all = [...document.querySelectorAll(".touch .b")].map((b) => [b.className, b.getBoundingClientRect()]), out = [];
+  for (const how of ["on foot", "driving"]) { r = await page.evaluate((how) => {
+    g.touch.driving(how === "driving", false, false);
+    const all = [...document.querySelectorAll(".touch .b")].filter((b) => b.offsetParent).map((b) => [b.className, b.getBoundingClientRect()]), out = [];
     for (const [n, a] of all) { if (a.width < 48 || a.height < 48) out.push(`${n} is ${a.width}`); if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${n} off screen`);
       for (const [m, b] of all) if (m > n && Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) < (a.width + b.width) / 2) out.push(`${n} / ${m} overlap`); }
-    return out;
-  });
-  check("buttons are 48 px or more, on screen and apart", !r.length, r);
+    g.touch.driving(false); return all.length > 5 ? out : ["buttons missing"];
+  }, how);
+  check(`buttons ${how} are 48 px or more, on screen and apart`, !r.length, r); }
+  r = await page.evaluate(() => { begin(); const v = g.traffic.add("sedan", { x: 0, z: 9, yaw: 0 }); at(-1.9, 0.02, 9); g.hud.update(0.1); return document.querySelector(".b.melee").textContent; });
+  check("the context button offers to get in", r === "Get in", r);
   r = await page.evaluate(() => { begin(); at(0, 0.02, 10, 0); const t = thug(2, 2); adv(0.2); const l = g.weapons.locks[0] === t; hold("fire"); adv(1.5); free(); return [l, t.dead]; });
   check("auto-aim locks and hits without precise aiming", r[0] && r[1], r);
   await page.evaluate(() => { g.manual = false; });

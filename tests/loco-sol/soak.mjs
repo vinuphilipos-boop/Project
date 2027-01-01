@@ -1,33 +1,39 @@
-// Random play. Pass a seed and a number of game minutes: node soak.mjs 3 15
+// Random play. Pass a seed, game minutes, and a mode: node soak.mjs 3 15 waves (or drive)
 import { open, check, finish } from "./lib.mjs";
-const seedNo = +(process.argv[2] || 1), minutes = +(process.argv[3] || 3);
+const seedNo = +(process.argv[2] || 1), minutes = +(process.argv[3] || 3), mode = process.argv[4] || "waves";
 const { page, errors, close } = await open({ query: `seed=${seedNo}` });
-const r = await page.evaluate(([seedNo, minutes]) => {
+const r = await page.evaluate(([seedNo, minutes, mode]) => {
   let s = seedNo * 7919; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const acts = ["jump", "dive", "roll", "melee", "fire", "sprint", "up", "down", "left", "right", "next", "reload"];
-  const states = {}, bad = []; let kills = 0, best = 0, deaths = 0, secs = 0;
-  begin(false);
+  if (mode === "drive") acts.push("use", "use", "use");
+  const go = () => { if (mode === "waves") return begin(false); begin(); g.start("drive"); adv(0.1); };
+  const states = {}, bad = []; let kills = 0, best = 0, fastest = 0, deaths = 0, secs = 0;
+  go();
   const down = g.on.thugDown; g.on.thugDown = (...a) => { kills++; down(...a); };
   while (secs < minutes * 60 && bad.length < 5) {
-    if (g.mode !== "play") { deaths++; begin(false); }
+    if (g.mode !== "play") { deaths++; go(); }
     const a = acts[Math.floor(rnd() * acts.length)];
-    if (rnd() < 0.55) g.input.press(a); else g.input.release(a);
+    if (g.player.car && ["use", "dive", "down"].includes(a) && rnd() < 0.93) { /* stay in and keep going */ } else if (rnd() < 0.55) g.input.press(a); else g.input.release(a);
     if (rnd() < 0.4) { g.input.press("up"); g.input.press("sprint"); }
     g.input.lookX += (rnd() - 0.5) * 0.8; g.input.lookY += (rnd() - 0.5) * 0.15;
     adv(0.15, () => {
       const p = g.player; states[p.state] = (states[p.state] || 0) + 1;
-      if (p.state !== "mantle" && !g.physics.fits({ x: p.pos.x, y: p.pos.y + 0.03, z: p.pos.z }, 0.27, p.height - 0.1)) bad.push(["in a wall", p.state, ...p.pos.toArray()]);
-      if (Math.abs(p.pos.x) > 40 || Math.abs(p.pos.z) > 40 || p.pos.y > 20 || p.pos.y < -0.2) bad.push(["outside", p.state, ...p.pos.toArray()]);
-      for (const t of g.thugs) if (Math.abs(t.pos.x) > 40 || Math.abs(t.pos.z) > 40) bad.push(["thug outside", ...t.pos.toArray()]);
+      for (const v of g.vehicles) {
+        if (Math.abs(v.pos.x) > 112.5 || Math.abs(v.pos.z) > 112.5 || v.pos.y > 25 || v.pos.y < -0.5) bad.push(["vehicle outside", v.type, ...v.pos.toArray()]);
+        fastest = Math.max(fastest, v === p.car ? v.kmh : 0);
+      }
+      if (!p.car && !["mantle", "enter"].includes(p.state) && !g.physics.fits({ x: p.pos.x, y: p.pos.y + 0.03, z: p.pos.z }, 0.27, p.height - 0.1)) bad.push(["in a wall", p.state, ...p.pos.toArray()]);
+      if (Math.abs(p.pos.x) > 112.4 || Math.abs(p.pos.z) > 112.4 || p.pos.y > 20 || p.pos.y < (p.car ? -1.5 : -0.2)) bad.push(["outside", p.state, ...p.pos.toArray()]);
+      for (const t of g.thugs) if (Math.abs(t.pos.x) > 112.4 || Math.abs(t.pos.z) > 112.4) bad.push(["thug outside", ...t.pos.toArray()]);
       best = Math.max(best, g.combo.points); return bad.length > 5;
     });
     secs += 0.15;
   }
-  return { states, bad, kills, deaths, best, wave: g.wave, colliders: g.physics.world.colliders.len(), bodies: g.physics.world.bodies.len() };
-}, [seedNo, minutes]);
+  return { states, bad, kills, deaths, best, fastest, vehicles: g.vehicles.length, people: g.crowd.list.length, wave: g.wave, colliders: g.physics.world.colliders.len(), bodies: g.physics.world.bodies.len() };
+}, [seedNo, minutes, mode]);
 console.log(JSON.stringify(r));
 check("nobody gets inside a wall or out of the arena", !r.bad.length, r.bad);
-check("every move came up", ["move", "roll", "dive", "prone", "wallrun", "flip", "mantle", "stumble"].every((s) => r.states[s]), r.states);
-check("nothing piles up in the physics world", r.bodies <= 12 && r.colliders < 90, r);
+check("every move came up", (mode === "drive" ? ["move", "enter", "drive", "dive"] : ["move", "roll", "dive", "prone", "wallrun", "flip", "mantle", "stumble"]).every((s) => r.states[s]), r.states);
+check("nothing piles up in the physics world", r.bodies <= 60 && r.colliders < 260, r);
 check("no errors", !errors.length, errors.join("\n"));
 await close(); finish();

@@ -44,6 +44,25 @@ class Sound {
     this.last[name] = now; return true;
   }
 
+  /** One running engine note for the player's vehicle. */
+  engine(on, revs = 0, load = 0, skid = 0) {
+    const c = this.ctx; if (!c) return;
+    if (!this.motor) {
+      const a = c.createOscillator(), b = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+      a.type = "sawtooth"; b.type = "square"; f.type = "lowpass"; g.gain.value = 0; ng.gain.value = 0;
+      n.buffer = this.noise; n.loop = true; nf.type = "bandpass"; nf.frequency.value = 1900; nf.Q.value = 3;
+      a.connect(f); b.connect(f); f.connect(g).connect(this.out); n.connect(nf).connect(ng).connect(this.out); a.start(); b.start(); n.start();
+      this.motor = { a, b, f, g, ng };
+    }
+    const m = this.motor, t = c.currentTime, hz = (38 + revs * 95) * this.rate;
+    m.a.frequency.setTargetAtTime(hz, t, 0.05); m.b.frequency.setTargetAtTime(hz * 0.502, t, 0.05); m.f.frequency.setTargetAtTime(260 + revs * 900 + load * 700, t, 0.05);
+    m.g.gain.setTargetAtTime(on ? 0.1 + load * 0.08 : 0, t, 0.08); m.ng.gain.setTargetAtTime(on ? Math.min(0.16, Math.max(0, skid - 2.5) * 0.03) : 0, t, 0.05);
+  }
+  door() { this.hiss(0.07, 700, 0.4); this.tone(0.07, 130, 70, 0.3); }
+  crash(n) { if (this.once("crash", 0.12)) { const g = Math.min(1, n / 14); this.hiss(0.35, 2600, 0.3 + g * 0.6); this.tone(0.25, 120, 40, 0.3 + g * 0.5, { type: "square" }); this.hiss(0.3, 5200, g * 0.3, { type: "highpass", to: 3000, at: 0.05 }); } }
+  boom() { if (this.once("boom", 0.1)) { this.hiss(1.3, 1800, 1, { to: 60 }); this.tone(0.9, 90, 24, 1); this.hiss(0.25, 5000, 0.6); } }
+  fire() { this.hiss(0.9, 900, 0.3, { type: "bandpass", to: 2400 }); }
+
   pistols() { this.hiss(0.16, 5200, 0.5); this.tone(0.1, 320, 60, 0.45, { type: "triangle" }); }
   shotgun() { this.hiss(0.38, 3600, 0.95); this.tone(0.24, 190, 35, 0.8, { type: "triangle" }); this.hiss(0.06, 2500, 0.2, { type: "bandpass", at: 0.34 }); this.hiss(0.06, 1700, 0.2, { type: "bandpass", at: 0.46 }); }
   enemy() { if (this.once("enemy")) { this.hiss(0.14, 2400, 0.25); this.tone(0.08, 210, 60, 0.2, { type: "triangle" }); } }

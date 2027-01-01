@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { clamp, damp, lerp, wrapAngle, yawOf } from "../core/util.js";
-import { PLAYER } from "../physics/world.js";
+import { PLAYER, STATIC, VEHICLE } from "../physics/world.js";
 import { Figure, POSES } from "../world/figure.js";
 import { ARENA } from "../world/arena.js";
 import { settings } from "../core/settings.js";
 
 const P = T.player;
 const LOOK = { skin: "#b9794f", shirt: "#c8372d", trim: "#f3e3c3", trousers: "#2f3a52", hair: "#1d1512", boots: "#4a2c1c" };
+
+const seatRot = new THREE.Quaternion(), leanRot = new THREE.Quaternion(), AXIS_Z = new THREE.Vector3(0, 0, 1);
 
 /** The player: every move is a state, stepped at a fixed rate. */
 export class Player {
@@ -27,6 +29,7 @@ export class Player {
     this.invuln = 0; this.rollWait = 0; this.stumbleAfter = 0;
     this.wall = null; this.usedWalls = new Set();
     this.punch = -1; this.punchT = 9; this.target = null; this.low = false;
+    this.car = null; this.leapt = false; this.struck = 0; this.col.setEnabled(true);
     this.vel.set(0, 0, 0);
     this.setLow(false, true);
     this.teleport(s.x, 0.02, s.z);
@@ -35,8 +38,9 @@ export class Player {
   get dead() { return this.state === "dead"; }
   get height() { return this.low ? P.lowHeight : P.height; }
   /** Busy states can't shoot, reload or punch. */
-  get canShoot() { return !["roll", "mantle", "takedown", "stumble", "dead"].includes(this.state); }
+  get canShoot() { return !["roll", "mantle", "takedown", "stumble", "enter", "dead"].includes(this.state); }
   get style() {
+    if (this.leapt) return "leap";
     if (this.state === "dive" || this.state === "prone") return "dive";
     if (this.state === "flip" || this.state === "wallrun") return "wall";
     return "kill";
@@ -74,7 +78,12 @@ export class Player {
     return null;
   }
 
-  set(state) { this.state = state; this.t = 0; }
+  set(state) { this.state = state; this.t = 0; if (state !== "dive" && state !== "prone") this.leapt = false; }
+  /** Nudged by something solid, such as a car. */
+  shift(x, z) {
+    const r = this.g.physics.slide(this.col, { x, y: 0, z });
+    this.pos.x += r.x; this.pos.z += r.z; this.place();
+  }
 
   /** Where the sticks or keys point, in the world. */
   wish() {
@@ -91,7 +100,9 @@ export class Player {
   die(from) {
     this.health = 0;
     if (this.target) { this.target.release(); this.target = null; }
-    this.set("dead"); this.setLow(true);
+    this.set("dead");
+    if (this.car) { this.car.driver = null; this.g.slow.end(); return this.g.on.playerDown(); } // the car rolls to a stop
+    this.setLow(true);
     const d = from ? new THREE.Vector3().subVectors(this.pos, from).setY(0).normalize() : new THREE.Vector3();
     this.vel.set(d.x * 5, 4, d.z * 5);
     this.g.slow.end();
@@ -103,7 +114,7 @@ export class Player {
     const I = this.g.input, w = this.wish();
     this.prev.copy(this.pos);
     this.t += dt; this.time += dt; this.punchT += dt; this.sinceHurt += dt;
-    this.invuln = Math.max(0, this.invuln - dt);
+    this.invuln = Math.max(0, this.invuln - dt); this.struck = Math.max(0, this.struck - dt);
     this.rollWait = Math.max(0, this.rollWait - dt);
     this.wantWall = Math.max(0, this.wantWall - dt);
     if (!this.dead && this.health < P.regenTo && this.sinceHurt > P.regenDelay)
@@ -111,6 +122,7 @@ export class Player {
 
     if (this.dead) this.fallen(dt); else this[this.state](dt, w, I);
 
+    if (this.car) return;
     this.still = Math.hypot(this.pos.x - this.prev.x, this.pos.z - this.prev.z) < 0.02 ? this.still + dt : 0;
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z) || this.pos.y < -5) {
       this.vel.set(0, 0, 0);
@@ -123,7 +135,7 @@ export class Player {
     const stick = this.grounded && this.vel.y <= 0;
     this.vel.y = stick ? -2 : Math.max(-40, this.vel.y - gravity * dt);
     const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt };
-    const r = this.g.physics.slide(this.col, want, { ground: stick });
+    const r = this.g.physics.slide(this.col, want, { ground: stick, mask: this.leapt ? STATIC : STATIC | VEHICLE });
     this.pos.x += r.x; this.pos.y += r.y; this.pos.z += r.z;
     if (this.vel.y <= 0) { // squeezed into a corner the engine can let feet sink: put them back on the floor
       const f = this.g.physics.ray({ x: this.pos.x, y: this.pos.y + 0.45, z: this.pos.z }, { x: 0, y: -1, z: 0 }, 0.44);
@@ -185,6 +197,7 @@ export class Player {
     if (!this.low) {
       if (I.take("dive") && this.startDive(w)) return;
       if (this.grounded && this.rollWait <= 0 && I.take("roll")) return this.startRoll(w);
+      if (I.take("use") && this.tryEnter()) return;
       if (I.take("melee") && this.startMelee()) return;
       if (I.peek("jump")) {
         if (this.grounded || this.airT < P.coyote) {
@@ -423,7 +436,112 @@ export class Player {
     } else { this.vel.x = this.vel.z = 0; this.glide(dt); }
     if (this.t >= T.takedown.time && this.state === "takedown") { this.target = null; this.set("move"); }
   }
-  fallen(dt) { if (this.grounded) { this.vel.x *= 1 - 5 * dt; this.vel.z *= 1 - 5 * dt; } this.glide(dt); }
+  fallen(dt) { if (this.car) return; if (this.grounded) { this.vel.x *= 1 - 5 * dt; this.vel.z *= 1 - 5 * dt; } this.glide(dt); }
+
+  // ---- Vehicles -----------------------------------------------------------
+  nearCar() {
+    if (this.state !== "move" || !this.grounded || this.low) return null;
+    let best = null, near = T.driving.reach;
+    for (const v of this.g.vehicles) {
+      if (!v.usable || v.speed > T.driving.enterSpeed || v.up.y < 0.5 && !v.canRight && v.up.y < 0.2) continue;
+      const x = Math.max(0, Math.abs((this.pos.x - v.pos.x) * v.right.x + (this.pos.z - v.pos.z) * v.right.z) - v.k.w / 2);
+      const z = Math.max(0, Math.abs((this.pos.x - v.pos.x) * v.fwd.x + (this.pos.z - v.pos.z) * v.fwd.z) - v.k.l / 2);
+      const d = Math.hypot(x, z);
+      if (d < near && Math.abs(v.pos.y - this.pos.y - 0.7) < 1.2) { near = d; best = v; }
+    }
+    return best;
+  }
+  tryEnter() {
+    const v = this.nearCar();
+    if (!v) return false;
+    if (v.driver && v.driver !== "player") { // out you come
+      v.driver.lost(); v.driver = null;
+      this.g.crowd.pulledOut(v);
+    }
+    v.setRail(false); v.credit = T.driving.credit;
+    this.entering = v; this.from = this.pos.clone();
+    this.vel.set(0, 0, 0); this.set("enter"); this.g.on.door();
+    return true;
+  }
+  enter() {
+    const v = this.entering, k = clamp(this.t / T.driving.enterTime, 0, 1);
+    if (!v.usable || v.pos.distanceTo(this.from) > 5) { this.teleport(this.from.x, this.from.y, this.from.z); return this.set("move"); }
+    this.seat(v, this.goal ||= new THREE.Vector3());
+    this.pos.lerpVectors(this.from, this.goal, k); this.pos.y += Math.sin(k * Math.PI) * 0.35; this.place();
+    this.yaw = v.yaw;
+    if (k >= 1) this.sitIn(v);
+  }
+  sitIn(v) {
+    this.car = v; v.driver = "player"; v.setRail(false); v.asleep = false; v.throttle = v.steer = 0; v.hand = false;
+    this.col.setEnabled(false); this.grounded = true; this.punchT = 9; this.set("drive");
+    this.g.weapons.holster(true); this.g.cam.toCar(); this.g.on.did("car");
+  }
+  seat(v, out) { v.local(...v.k.seat, out); out.y -= 0.9; return out; }
+  /** After the physics step, sit where the vehicle went. */
+  ride() { if (!this.car) return; this.seat(this.car, this.pos); this.vel.copy(this.car.vel); this.yaw = this.car.yaw; }
+
+  drive(dt, w, I) {
+    if (this.g.perf) return; // the performance test drives
+    const v = this.car, m = I.move();
+    v.throttle = clamp((I.touch ? 0 : m.y) + (I.is("gas") ? 1 : 0) - (I.is("rev") ? 1 : 0), -1, 1);
+    v.steer = m.x; v.hand = I.is("jump"); v.credit = T.driving.credit;
+    if (v.canRight && I.take("jump")) { v.setRight(); this.g.on.door(); }
+    if (I.take("use") || I.take("dive")) this.exitCar();
+  }
+  leave() {
+    const v = this.car;
+    this.car = null; if (v.driver === "player") v.driver = null;
+    v.credit = T.driving.credit; v.hand = false; v.throttle = v.steer = 0;
+    this.col.setEnabled(true); this.g.weapons.holster(false); this.g.cam.fromCar();
+    return v;
+  }
+  /** Out by the driver's door, else the other side, else over the roof, else stay put. */
+  exitCar() {
+    const v = this.car, ph = this.g.physics, fast = Math.hypot(v.vel.x, v.vel.z) > T.driving.leapSpeed;
+    const from = v.local(...v.k.seat, new THREE.Vector3()), spot = new THREE.Vector3();
+    const out = v.k.w / 2 + P.radius + 0.18, height = fast ? P.lowHeight : P.height;
+    const rx = v.right.x, rz = v.right.z, rl = Math.hypot(rx, rz) || 1;
+    for (const side of [-1, 1, 0]) {
+      if (side) {
+        spot.set(v.pos.x + rx / rl * out * side + v.fwd.x * -v.k.seat[2], from.y - 0.5, v.pos.z + rz / rl * out * side + v.fwd.z * -v.k.seat[2]);
+        const floor = ph.ray({ x: spot.x, y: from.y + 0.3, z: spot.z }, { x: 0, y: -1, z: 0 }, 2.2);
+        if (floor) spot.y = floor.point.y + 0.04; else if (!fast && v.down) continue;
+        // room to land as well as room to stand, when jumping clear
+        const far = { x: spot.x + rx / rl * side * (fast ? 1.2 : 0), y: from.y, z: spot.z + rz / rl * side * (fast ? 1.2 : 0) };
+        if (!ph.clear(from, far)) continue;
+      } else {
+        spot.set(v.pos.x, v.pos.y + v.k.h / 2 + (v.k.bike ? 0.5 : 0.75), v.pos.z);
+        if (!ph.clear(from, { x: spot.x, y: spot.y + height, z: spot.z })) continue;
+      }
+      if (!ph.fits(spot, P.radius, height, side ? STATIC | VEHICLE : STATIC)) continue;
+      const vel = v.vel.clone(), yaw = v.yaw;
+      this.leave();
+      if (!fast) { this.low = true; this.pos.copy(spot); this.setLow(false); this.teleport(this.pos.x, spot.y, this.pos.z); this.vel.set(0, 0, 0); this.grounded = false; this.set("move"); this.g.on.door(); return true; }
+      v.rollOn = T.driving.rollOn;
+      this.setLow(true); this.teleport(spot.x, spot.y, spot.z);
+      const D = T.driving;
+      this.vel.set(vel.x * 0.6 + rx / rl * side * D.leapSide, side ? D.leapUp : D.leapRoof, vel.z * 0.6 + rz / rl * side * D.leapSide);
+      this.grounded = false; this.airT = 1; this.airDive = true; this.diveBack = false;
+      this.yaw = side ? yawOf(this.vel.x, this.vel.z) : yaw;
+      this.set("dive"); this.leapt = true;
+      this.g.slow.trigger(); this.g.on.did("leap");
+      return true;
+    }
+    this.g.on.blocked();
+    return false;
+  }
+  /** Over the handlebars. */
+  thrown(v, was, damage) {
+    this.leave(); this.setLow(true); this.teleport(v.pos.x, v.pos.y + 0.7, v.pos.z);
+    this.vel.set(was.x * 0.55, 5, was.z * 0.55); this.grounded = false; this.airT = 1;
+    this.set("dive"); this.leapt = true; this.airDive = true; this.diveBack = false;
+    this.hurt(damage, null, true);
+  }
+  blownOut(v) {
+    this.leave(); this.setLow(true); this.teleport(v.pos.x, v.pos.y + 1, v.pos.z);
+    this.vel.set((Math.sin(this.time * 9)) * 4, 8, Math.cos(this.time * 9) * 4); this.grounded = false; this.airT = 1;
+    this.set("stumble"); this.leapt = true;
+  }
 
   // ---- Looks --------------------------------------------------------------
   render(alpha, dt) {
@@ -453,14 +571,21 @@ export class Player {
       }
       case "mantle": pose = POSES.climb; rate = 24; break;
       case "takedown": pose = this.t < T.takedown.hitAt - 0.12 ? { ...POSES.crouch, lift: -0.2, tY: -0.9 } : this.t < T.takedown.hitAt + 0.25 ? POSES.punch[2] : pose; rate = 26; break;
-      case "dead": pose = { ...POSES.limp, lift: -0.72, pitch: 1.5 }; rate = 9; break;
+      case "enter": pose = POSES.crouch; break;
+      case "drive": pose = this.car.k.bike ? POSES.straddle : POSES.sit; break;
+      case "dead": pose = this.car ? { ...POSES.sit, tP: -0.7, hP: -0.5, aLx: 0.3, aRx: 0.3 } : { ...POSES.limp, lift: -0.72, pitch: 1.5 }; rate = 9; break;
     }
     f.pose(pose, rate, dt);
     f.gun = W.current === "fists" || this.state === "mantle" ? "none" : W.current;
-    const aim = W.aiming && this.canShoot && W.current !== "fists" && this.punchT > 0.26;
+    const aim = W.aiming && (!this.car || W.locks[0]) && this.canShoot && W.current !== "fists" && this.punchT > 0.26;
     f.aimR = aim ? W.aimAt[0] : null;
     f.aimL = aim && W.current === "pistols" ? W.aimAt[1] : null;
-    f.update(this.view.x, this.view.y, this.view.z, this.viewYaw);
+    if (this.car) { // sit in the vehicle as drawn, leaning with it
+      const v = this.car;
+      seatRot.copy(v.viewRot); if (v.k.bike) seatRot.multiply(leanRot.setFromAxisAngle(AXIS_Z, -v.lean));
+      const at = this.view.set(v.k.seat[0], v.k.seat[1] - 0.9, v.k.seat[2]).applyQuaternion(seatRot).add(v.view);
+      f.update(at.x, at.y, at.z, 0, seatRot);
+    } else f.update(this.view.x, this.view.y, this.view.z, this.viewYaw);
   }
 }
 export const difficulty = () => T.difficulty[settings.difficulty];

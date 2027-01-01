@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { S } from "../data/strings.js";
 import { T } from "../data/tuning.js";
+import { settings } from "../core/settings.js";
 
 export const el = (tag, cls, text, parent) => {
   const e = document.createElement(tag);
@@ -38,6 +39,9 @@ export class Hud {
     this.cross = el("div", "cross", undefined, this.root);
     this.locks = [0, 1].map(() => el("div", "lock", undefined, this.root));
     this.arrows = [0, 1, 2, 3].map(() => el("div", "arrow", undefined, this.root));
+    this.speedo = el("div", "speedo", undefined, this.root); this.kmh = el("b", "", "0", this.speedo); el("span", "", S.kmh, this.speedo);
+    this.hull = el("i", "", undefined, el("div", "track", undefined, this.speedo));
+    this.fps = el("div", "fps", "", this.root);
     this.tip = el("div", "tip", "", this.root);
     this.list = el("ul", "moves", undefined, this.root);
     this.reset();
@@ -84,7 +88,7 @@ export class Hud {
     const ammo = w.current === "fists" ? "" : w.reloading > 0 ? S.reloading : w.current === "shotgun" ? `${w.mag.shotgun} / ${w.reserve}` : `${w.mag.pistols}`;
     this.set("ammo", ammo, (t) => { this.ammo.textContent = t; });
     this.set("gun", w.current, (n) => { this.gunName.textContent = S.weapons[n]; });
-    this.set("wave", g.practice ? 0 : g.wave, (n) => { this.wave.textContent = n ? S.wave(n) : ""; });
+    this.set("wave", g.kind === "waves" ? g.wave : 0, (n) => { this.wave.textContent = n ? S.wave(n) : ""; });
     this.set("cash", c.cash + g.pocket, (n) => { this.cash.textContent = `$${n}`; });
     this.set("combo", c.points, (n) => { this.combo.classList.toggle("on", n > 0); this.pts.textContent = n.toLocaleString("en"); this.mult.textContent = `x${c.mult}`; });
     if (c.points) this.timer.style.transform = `scaleX(${Math.max(0, c.time / T.combo.window).toFixed(2)})`;
@@ -92,10 +96,10 @@ export class Hud {
     this.hurtT = Math.max(0, this.hurtT - real * 1.6);
     this.set("hurt", Math.round(this.hurtT * 20), (n) => { this.hurtEl.style.opacity = n / 20; });
 
-    const locks = [0, 1].map((i) => w.aiming || g.input.touch ? w.locks[i] : null);
+    const locks = [0, 1].map((i) => w.aiming || g.input.touch || p.car ? w.locks[i] : null);
     if (locks[1] === locks[0]) locks[1] = null;
     for (const i of [0, 1]) if (locks[i] && !locks[i].dead) this.place(this.locks[i], locks[i].chest(v.clone())); else this.locks[i].style.display = "none";
-    this.set("cross", p.dead || w.current === "fists", (off) => { this.cross.style.display = off ? "none" : "block"; });
+    this.set("cross", p.dead || !!p.car || w.current === "fists", (off) => { this.cross.style.display = off ? "none" : "block"; });
 
     // Arrows at the edge: someone out of view is about to shoot, or just did
     let n = 0;
@@ -113,9 +117,19 @@ export class Hud {
     }
     for (let i = n; i < 4; i++) this.arrows[i].style.display = "none";
 
-    const e = p.finishable();
-    this.set("fin", !!e, (on) => { g.touch.context(on); });
-    if (e && !g.input.touch && this.place(this.tip, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone())) this.set("tip", 1, () => { this.tip.replaceChildren(el("kbd", "", "V"), ` ${S.takedown}`); });
+    const car = p.car;
+    this.set("speed", car ? car.kmh : -1, (n) => { this.speedo.classList.toggle("on", n >= 0); if (n >= 0) this.kmh.textContent = n; });
+    if (car) this.set("hull", Math.round(car.health), (n) => { this.hull.style.transform = `scaleX(${n / 100})`; this.hull.classList.toggle("low", n < T.driving.smoke); });
+    const fast = !!car && Math.hypot(car.vel.x, car.vel.z) > T.driving.leapSpeed;
+    this.set("driving", car && !p.dead ? `on${fast}${car.canRight}` : "", (v) => { g.touch.driving(!!v, fast, !!car?.canRight); });
+    this.set("fps", settings.fps ? Math.round(g.quality.fps) : 0, (n) => { this.fps.textContent = n ? `${n} fps` : ""; });
+
+    // One prompt at a time: what the action key would do here
+    const e = p.finishable(), near = e ? null : p.nearCar();
+    this.set("near", e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
+    const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
+      : car?.burn > 0 ? ["E", S.getOut, car.view.clone()] : car?.canRight ? ["Space", S.flip, car.view.clone()] : null;
+    if (tip && !g.input.touch && this.place(this.tip, tip[2])) this.set("tip", tip[1], () => { this.tip.replaceChildren(el("kbd", "", tip[0]), ` ${tip[1]}`); });
     else this.tip.style.display = "none";
   }
 }

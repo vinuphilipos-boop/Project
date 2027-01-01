@@ -33,23 +33,47 @@ function straight(a, b) {
   return true;
 }
 
-const from = new Int32Array(N * N), queue = new Int32Array(N * N);
-/** Shortest street route as a few straight legs, or null. */
+// Directed search (A*). Cells carry a stamp, so nothing needs clearing between searches.
+const from = new Int32Array(N * N), cost = new Float32Array(N * N), stamp = new Uint32Array(N * N), closed = new Uint32Array(N * N);
+const heapI = [], heapF = [];
+let run = 0;
+function push(i, f) {
+  let k = heapI.length;
+  while (k > 0) { const p = (k - 1) >> 1; if (heapF[p] <= f) break; heapI[k] = heapI[p]; heapF[k] = heapF[p]; k = p; }
+  heapI[k] = i; heapF[k] = f;
+}
+function pop() {
+  const top = heapI[0], i = heapI.pop(), f = heapF.pop(), n = heapI.length;
+  if (n) {
+    let k = 0;
+    for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= f) break; heapI[k] = heapI[c]; heapF[k] = heapF[c]; k = c; }
+    heapI[k] = i; heapF[k] = f;
+  }
+  return top;
+}
+/** A good street route as a few straight legs, or null. */
 export function findPath(a, b) {
   const start = cell(a), goal = cell(b);
   if (start < 0 || goal < 0) return null;
-  from.fill(-1);
-  let head = 0, tail = 0;
-  queue[tail++] = goal; from[goal] = goal;
-  while (head < tail && from[start] < 0) {
-    const i = queue[head++], x = i % N, z = (i - x) / N;
-    for (const [dx, dz] of DIRS) {
-      if (!ok(x + dx, z + dz) || (dx && dz && (!ok(x + dx, z) || !ok(x, z + dz)))) continue;
-      const j = (z + dz) * N + x + dx;
-      if (from[j] < 0) { from[j] = i; queue[tail++] = j; }
+  run++; heapI.length = heapF.length = 0;
+  // Searched backwards from the goal, so the links read forwards
+  const sx = start % N, sz = (start - sx) / N;
+  const guess = (x, z) => { const dx = Math.abs(x - sx), dz = Math.abs(z - sz); return (dx + dz - 0.586 * Math.min(dx, dz)) * 1.15; };
+  from[goal] = goal; cost[goal] = 0; stamp[goal] = run; push(goal, 0);
+  while (heapI.length && closed[start] !== run) {
+    const i = pop();
+    if (closed[i] === run) continue;
+    closed[i] = run;
+    const x = i % N, z = (i - x) / N;
+    for (let k = 0; k < 8; k++) {
+      const dx = DIRS[k][0], dz = DIRS[k][1];
+      if (!ok(x + dx, z + dz) || (k > 3 && (!ok(x + dx, z) || !ok(x, z + dz)))) continue;
+      const j = (z + dz) * N + x + dx, c = cost[i] + (k > 3 ? 1.414 : 1);
+      if (closed[j] === run || stamp[j] === run && cost[j] <= c) continue;
+      stamp[j] = run; cost[j] = c; from[j] = i; push(j, c + guess(x + dx, z + dz));
     }
   }
-  if (from[start] < 0) return null;
+  if (closed[start] !== run) return null;
   const cells = [];
   for (let i = start; ; i = from[i]) { cells.push(world(i)); if (i === goal) break; }
   const path = [];

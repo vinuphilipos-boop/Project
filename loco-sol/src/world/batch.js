@@ -2,9 +2,9 @@ import * as THREE from "three";
 
 /** Draws every moving box in the game (limbs, guns, sparks) in a single draw call. */
 export class BoxBatch {
-  constructor(scene, max, material, shadows = false) {
+  constructor(scene, max, material, shadows = false, shape = new THREE.BoxGeometry(1, 1, 1)) {
     this.max = max;
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, max);
+    this.mesh = new THREE.InstancedMesh(shape, material, max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);

@@ -33,7 +33,7 @@ export const T = {
 
   combo: {
     window: 4, maxMult: 10, pointsPerCash: 10, repeat: [1, 0.7, 0.4, 0.2], doubleWindow: 0.45,
-    points: { kill: 25, dive: 100, wall: 150, double: 200, takedown: 150 },
+    points: { kill: 25, dive: 100, wall: 150, double: 200, takedown: 150, leap: 250, blast: 100, ram: 25 },
   },
 
   thug: {
@@ -41,9 +41,32 @@ export const T = {
     windup: 0.55, firstWindup: 0.85, shotGap: 0.3, burst: [2, 3], rest: [1.1, 2.3],
     sight: 32, near: 5, far: 13, accuracy: 0.62, giveUp: 8,
   },
-  bodies: { life: 30, desktop: 12, phone: 6 },
+  bodies: { life: 30 },
   drops: { life: 60, magnet: 1.6, cash: [5, 15], shells: 4 },
   waves: { first: 3, add: 1, max: 8, rest: 3, heal: 40, minSpawn: 14 }, // arena only
+
+  // Sizes: w, h, l is the solid hull. x, f, r: where the wheels sit. accel and brake in m/s², top in m/s.
+  vehicles: {
+    sedan: { w: 1.8, h: 0.55, l: 4.3, x: 0.8, f: -1.35, r: 1.35, mass: 1200, wheel: 0.36, tyre: 0.24, accel: 11, brake: 20, top: 33, steer: 0.62, grip: 2.6, slide: 0.35, corner: 17, seat: [-0.38, 0.06, 0.1], armour: 1, cam: 6.4 },
+    pickup: { w: 2, h: 0.65, l: 5, x: 0.88, f: -1.6, r: 1.55, mass: 2300, wheel: 0.44, tyre: 0.3, accel: 8.5, brake: 17, top: 27, steer: 0.55, grip: 2.3, slide: 0.32, corner: 13, seat: [-0.42, 0.28, -0.25], armour: 1.6, cam: 7.2 },
+    bike: { w: 0.5, h: 0.5, l: 2, x: 0.14, f: -0.72, r: 0.72, mass: 280, wheel: 0.34, tyre: 0.14, accel: 15, brake: 20, top: 42, steer: 0.6, grip: 2.8, slide: 0.55, corner: 19, seat: [0, 0.38, 0.25], armour: 0.6, cam: 5.2, bike: true },
+  },
+  driving: {
+    reach: 1.7, enterTime: 0.4, enterSpeed: 7, leapSpeed: 30 / 3.6, leapSide: 5, leapUp: 5.4, leapRoof: 7.5, rollOn: 1.6, credit: 6,
+    stuck: 3, smoke: 50, burn: 5, wreckLife: 25, arc: 2, range: 38,
+    crash: 4, crashDamage: 3.2, hurtAt: 12, hurt: 2.5, throwAt: 9, // speed lost in one blow, m/s
+    ram: 5, ramDamage: 7, bullet: 0.35,
+  },
+  blast: { radius: 6.5, damage: 130, self: 0.5, push: 9 },
+  traffic: { speed: 11, panicSpeed: 18, panic: 7, near: 70, far: 85, hearing: 45 },
+  crowd: { walk: 1.35, flee: 5.6, fleeTime: 5, hearing: 26, near: 85 },
+
+  // Starting budgets per device class. The scaler trims from here; handling and rules never change.
+  quality: {
+    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, pixels: 2, bodies: 12, draws: 300, tris: 500000, floor: 54 },
+    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, pixels: 1.5, bodies: 6, draws: 150, tris: 200000, floor: 28 },
+    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, pixels: 1.25, bodies: 6, draws: 90, tris: 100000, floor: 20 },
+  },
 
   difficulty: {
     easy: { damage: 0.6, accuracy: 0.7, firing: 3, assist: 1 },

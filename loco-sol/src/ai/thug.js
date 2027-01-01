@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { clamp, damp, wrapAngle, yawOf } from "../core/util.js";
 import { rnd, range, int, pick } from "../core/random.js";
-import { ENEMY } from "../physics/world.js";
+import { ENEMY, VEHICLE } from "../physics/world.js";
 import { Figure, POSES } from "../world/figure.js";
 import { ARENA } from "../world/arena.js";
 import { findPath, freeSpot, walkable } from "./nav.js";
@@ -10,7 +10,7 @@ import { difficulty } from "../player/player.js";
 
 const K = T.thug;
 const SHIRTS = ["#7a6a3a", "#4d6b57", "#6b4b6e", "#8a5a34"];
-const a = new THREE.Vector3(), b = new THREE.Vector3();
+const arm = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
 
 /** Pistol thug. Some rush, some fight from behind crates. */
 export class Thug {
@@ -27,7 +27,7 @@ export class Thug {
     this.path = null; this.repath = 0; this.look = 0; this.sees = false; this.blind = 0; this.exposed = 0;
     this.rest = range(0.4, 1.4); this.fireT = -1; this.shots = 0; this.first = true;
     this.strafe = rnd() < 0.5 ? -1 : 1; this.strafeT = 0; this.cover = null; this.spot = null;
-    this.phase = 0; this.speed = 0; this.time = rnd() * 9; this.arm = new THREE.Vector3();
+    this.rammed = 0; this.away = 0; this.phase = 0; this.speed = 0; this.time = rnd() * 9; this.arm = new THREE.Vector3();
     this.place();
   }
   get height() { return this.low ? K.lowHeight : K.height; }
@@ -47,10 +47,15 @@ export class Thug {
     if (this.dead) return false;
     this.health -= damage; this.fig.flash = 0.07;
     if (this.health <= 0) { this.die(dir, knock, style === "melee" ? "kill" : style); return true; }
+    if (style === null) this.rest = Math.max(this.rest, 1);
     this.push.x += dir.x * knock * 0.35; this.push.z += dir.z * knock * 0.35;
     this.stagger = 0.22; this.fireT = -1; this.rest = Math.max(this.rest, 0.4);
     if (stun || damage >= 1 && this.health <= K.health * T.takedown.lowHealth) this.stun = Math.max(this.stun, stun ? T.melee.stun : 1.2);
     return false;
+  }
+  shift(x, z) {
+    const r = this.g.physics.slide(this.col, { x, y: 0, z });
+    this.pos.x += r.x; this.pos.z += r.z; this.place();
   }
   die(dir, knock, style) {
     if (this.dead) return;
@@ -65,7 +70,7 @@ export class Thug {
     this.time += dt;
     this.fig.flash = Math.max(0, this.fig.flash - dt);
     this.stun = Math.max(0, this.stun - dt); this.stagger = Math.max(0, this.stagger - dt);
-    this.rest -= dt; this.repath -= dt; this.strafeT -= dt;
+    this.rammed -= dt; this.rest -= dt; this.repath -= dt; this.strafeT -= dt;
     let mx = 0, mz = 0, speed = K.speed;
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
 
@@ -73,6 +78,12 @@ export class Thug {
       this.look = 0.15;
       a.set(this.pos.x, this.pos.y + 1.5, this.pos.z); // judged standing up, even while ducked
       this.sees = !p.dead && dist < K.sight && g.physics.clear(a, p.chest(b));
+    }
+    // The player drove off: catch up somewhere out of view rather than jog across town
+    this.away = dist > 60 && !this.passive ? this.away + dt : 0;
+    if (this.away > 3 && !g.inView(this.pos.x, this.pos.z)) {
+      const s = g.hiddenSpot(26, 44);
+      if (s) { this.pos.set(s.x, 0.02, s.z); this.prev.copy(this.pos); this.place(); this.cover = this.spot = this.path = null; this.away = 0; }
     }
     this.blind = this.sees ? 0 : this.blind + dt;
 
@@ -146,7 +157,8 @@ export class Thug {
     return s;
   }
   follow(to) {
-    if (this.repath <= 0) { this.repath = range(0.6, 0.9); this.path = findPath(this.pos, to); }
+    if (this.repath <= 0 && this.g.planned !== this.g.clock) { // one route per step, shared between everyone
+      this.g.planned = this.g.clock; this.repath = range(0.6, 0.9); this.path = findPath(this.pos, to); }
     while (this.path?.length && Math.hypot(this.path[0].x - this.pos.x, this.path[0].z - this.pos.z) < 0.5) this.path.shift();
     return this.path?.length ? { x: this.path[0].x - this.pos.x, z: this.path[0].z - this.pos.z } : null;
   }
@@ -168,7 +180,7 @@ export class Thug {
     const p = this.g.player;
     for (let i = 0; i < 24; i++) {
       const t = rnd() * Math.PI * 2, d = range(9, 24);
-      const s = freeSpot({ x: clamp(p.pos.x + Math.cos(t) * d, -38, 38), z: clamp(p.pos.z + Math.sin(t) * d, -38, 38) });
+      const s = freeSpot({ x: clamp(p.pos.x + Math.cos(t) * d, -108, 108), z: clamp(p.pos.z + Math.sin(t) * d, -108, 108) });
       if (s && this.g.physics.clear({ x: s.x, y: 1.5, z: s.z }, p.chest(b))) return s;
     }
     return null;
@@ -187,11 +199,17 @@ export class Thug {
       if (h) { g.on.enemyShot(this, h.point); g.on.spark(h.point, false, h.normal); }
       return;
     }
+    const shield = p.car ? null : g.physics.ray(a, arm.subVectors(b, a).normalize(), dist, VEHICLE);
+    if (shield || p.car && rnd() < 0.6) { // hits the bodywork
+      const v = shield ? shield.owner : p.car;
+      g.on.enemyShot(this, shield ? shield.point : b); g.on.spark(shield ? shield.point : b, false); v.damage(K.damage * (shield ? 0.35 : 0.5));
+      return;
+    }
     let chance = K.accuracy * difficulty().accuracy * clamp(1.25 - dist / 40, 0.35, 1);
     const fast = Math.hypot(p.vel.x, p.vel.z);
     if (p.state === "dive" || p.state === "flip") chance *= 0.15;
     else if (p.state === "wallrun") chance *= 0.2;
-    else if (fast > T.player.run + 0.8) chance *= 0.45;
+    else if (fast > T.player.run + 0.8) chance *= p.car ? 0.35 : 0.45;
     else if (fast > 2) chance *= 0.75;
     else if (p.still > 1.5) chance = Math.min(0.95, chance * 1.6);
     if (rnd() < chance && p.invuln <= 0) { g.on.enemyShot(this, b); p.hurt(K.damage * difficulty().damage, this.pos); }

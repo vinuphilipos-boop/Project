@@ -4,7 +4,7 @@ import { T } from "../data/tuning.js";
 export const BINDINGS = {
   KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right",
   ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
-  ShiftLeft: "sprint", ShiftRight: "sprint", Space: "jump", KeyC: "dive", KeyQ: "roll", KeyV: "melee",
+  ShiftLeft: "sprint", ShiftRight: "sprint", Space: "jump", KeyC: "dive", KeyQ: "roll", KeyV: "melee", KeyE: "use",
   KeyR: "reload", Digit1: "weapon1", Digit2: "weapon2", Digit3: "weapon3",
 };
 

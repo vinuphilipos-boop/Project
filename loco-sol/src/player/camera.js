@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { T } from "../data/tuning.js";
-import { clamp, damp, lerp } from "../core/util.js";
+import { clamp, damp, lerp, wrapAngle } from "../core/util.js";
 import { settings } from "../core/settings.js";
 
 const pivot = new THREE.Vector3(), want = new THREE.Vector3(), d = new THREE.Vector3();
@@ -13,22 +13,31 @@ export class ChaseCamera {
     this.pos = new THREE.Vector3(); this.dir = new THREE.Vector3(0, 0, -1);
     this.reset(0);
   }
-  reset(yaw) { this.yaw = yaw; this.pitch = -0.08; this.dist = T.camera.dist; this.out = T.camera.dist; this.y = null; this.side = T.camera.side; this.trauma = 0; this.fov = T.camera.fov; }
-  look(dx, dy) { this.yaw -= dx; this.pitch = clamp(this.pitch - dy * (settings.invert ? -1 : 1), -1.25, 1.1); }
+  reset(yaw) { this.yaw = yaw; this.pitch = -0.08; this.dist = T.camera.dist; this.out = T.camera.dist; this.idle = 9; this.wheel = null; this.y = null; this.side = T.camera.side; this.trauma = 0; this.fov = T.camera.fov; }
+  toCar() { this.y = null; this.idle = 9; }
+  fromCar() { this.y = null; this.out = Math.min(this.out, T.camera.dist); this.side = 0; }
+  look(dx, dy) { if (Math.abs(dx) + Math.abs(dy) > 0.002) this.idle = 0; this.yaw -= dx; this.pitch = clamp(this.pitch - dy * (settings.invert ? -1 : 1), -1.25, 1.1); }
   shake(n) { if (settings.shake) this.trauma = Math.min(1, this.trauma + n); }
 
   update(real) {
-    const g = this.g, C = T.camera, p = g.player.view, focus = g.input.is("focus") && !g.player.dead;
+    const g = this.g, C = T.camera, p = g.player.view, car = g.player.car, focus = g.input.is("focus") && !g.player.dead && !car;
+    this.idle += real;
+    if (car && this.idle > 1.1 && car.speed > 2) { // settle in behind, unless the player is looking around
+      const back = car.forward < -3 ? Math.PI : 0, k = damp(3.2, real * g.slow.scale);
+      this.yaw += wrapAngle(car.yaw + back - this.yaw) * k; this.pitch += (-0.14 - this.pitch) * k;
+    }
     this.y = this.y === null ? p.y : lerp(this.y, p.y, damp(14, real));
-    this.dist = lerp(this.dist, focus ? C.focusDist : C.dist, damp(10, real));
-    const fov = (focus ? C.focusFov : g.slow.active && settings.shake ? C.slowFov : C.fov) + (this.cam.aspect < 1.5 ? 6 : 0);
+    this.dist = lerp(this.dist, car ? car.k.cam : focus ? C.focusDist : C.dist, damp(10, real));
+    const fov = (focus ? C.focusFov : g.slow.active && settings.shake ? C.slowFov : C.fov + (car && settings.shake ? Math.min(14, car.speed * 0.4) : 0)) + (this.cam.aspect < 1.5 ? 6 : 0);
     this.fov = lerp(this.fov, fov, damp(8, real));
     const cp = Math.cos(this.pitch), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     this.dir.set(-sy * cp, Math.sin(this.pitch), -cy * cp);
-    pivot.set(p.x, this.y + (g.player.low && !g.player.dead ? 1.15 : C.up), p.z);
+    pivot.set(p.x, this.y + (car ? 1.75 : g.player.low && !g.player.dead ? 1.15 : C.up), p.z);
+    if (car) { pivot.x = car.view.x; pivot.z = car.view.z; this.side = 0; }
     // Step out to the shoulder first, as far as any wall allows, then back from there
     const beside = g.physics.ray(pivot, { x: cy, y: 0, z: -sy }, C.side + 0.25);
     this.side = lerp(this.side, beside ? Math.max(0, beside.t - 0.25) : C.side, damp(12, real));
+    if (car) this.side = 0;
     const side = beside ? Math.min(this.side, Math.max(0, beside.t - 0.2)) : this.side;
     pivot.x += cy * side; pivot.z -= sy * side;
     want.copy(pivot).addScaledVector(this.dir, -this.dist);
