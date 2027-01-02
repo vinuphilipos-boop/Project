@@ -54,6 +54,7 @@ allows, then shows whether the device meets its target in the spec, with numbers
 - The police are in `src/ai/law.js` (crimes, stars, who gets sent) and `src/ai/police.js` (officers, cars, helicopter). Their numbers are under `law` in `tuning.js`.
 - The picture's look (dusty light, haze, colour grade, glow) is in `src/render/`. Its strengths are under `look` in `tuning.js`; the sky and light for each hour are in `src/world/day.js`. The Low setting leaves out the glow pass.
 - People are shaped in `src/world/body.js` and drawn by `src/world/people.js`; vehicles are shaped in `src/vehicles/models.js` and drawn by `src/vehicles/fleet.js`. Both have a detailed and a simple version. The distance where they swap is `people` and `cars` under `quality` in `tuning.js`.
+- Everyone but the player is a ready-made character from a pack of 20. `src/world/cast.js` says who plays which part (`ROLES`) and draws them, moved by the same joints as the built-in body in `body.js`. The two files in `assets/` come from `tools/people.py`, which explains itself at the top. Those files are not in this repository: the pack came without a licence, and the repository is public. Without them the built-in people take over.
 - Trees, lamps, signs, the tanker and other scenery are shaped in `src/world/props.js`. Leaves, windows, doors, posters and lettering are painted onto one sheet in `src/world/atlas.js`; the words are under `signs` in `strings.js`. Scenery never changes what's solid: that is always a plain box in the town lists (`unseen` if something else is drawn in its place).
 - Robberies are in `src/world/heists.js`, the land outside town in `src/world/country.js`.
 - Shops are in `src/world/shops.js`, cutscenes in `src/ui/scene.js`. Prices and timings are under `shops` and `scenes` in `tuning.js`.
@@ -73,6 +74,7 @@ node tests/loco-sol/law.mjs
 node tests/loco-sol/shops.mjs
 node tests/loco-sol/heists.mjs   # robberies, the market and jail
 node tests/loco-sol/rewind.mjs
+node tests/loco-sol/people.mjs
 node tests/loco-sol/platform.mjs
 node tests/loco-sol/soak.mjs 1 15 waves   # random play: seed, game minutes, waves, drive or law
 ```

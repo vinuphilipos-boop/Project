@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BONES, BIND, SLOTS, bodyGeometry } from "./body.js";
+import { Cast } from "./cast.js";
 import { dress } from "../render/look.js";
 
 // Each person is one row of a small picture: eleven bones (three pixels each), then a colour for every part.
@@ -40,12 +41,13 @@ class Group {
 
 /** Draws everybody: detailed bodies near the camera, simpler ones further off. */
 export class People {
-  constructor(scene) { this.near = new Group(scene, true, 40); this.far = new Group(scene, false, 90); this.eye = new THREE.Vector3(); this.dir = new THREE.Vector3(); this.reach = 20; }
-  begin(eye, dir) { this.eye.copy(eye); this.dir.copy(dir); this.near.n = this.far.n = 0; }
+  constructor(scene) { this.near = new Group(scene, true, 40); this.far = new Group(scene, false, 90); this.cast = new Cast(scene); this.eye = new THREE.Vector3(); this.dir = new THREE.Vector3(); this.reach = 20; }
+  begin(eye, dir) { this.eye.copy(eye); this.dir.copy(dir); this.near.n = this.far.n = this.cast.n = 0; }
   add(fig) {
     const e = fig.root.matrixWorld.elements, x = e[12] - this.eye.x, y = e[13] - this.eye.y, z = e[14] - this.eye.z, d = Math.hypot(x, y, z), near = d < this.reach;
     if (d > 12 && x * this.dir.x + y * this.dir.y + z * this.dir.z < d * 0.3) return; // well out of view, and too far off to cast a shadow into it
+    if (fig.who) return this.cast.add(fig, near);
     (near && this.near.n < this.near.max ? this.near : this.far).add(fig);
   }
-  end() { this.near.end(); this.far.end(); }
+  end() { this.near.end(); this.far.end(); this.cast.end(); }
 }

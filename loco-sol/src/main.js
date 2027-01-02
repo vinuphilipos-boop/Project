@@ -30,6 +30,7 @@ import { Traffic } from "./vehicles/traffic.js";
 import { wheelGeometry, PAINTS } from "./vehicles/models.js";
 import { Fleet } from "./vehicles/fleet.js";
 import { People } from "./world/people.js";
+import { loadCast } from "./world/cast.js";
 import { Quality } from "./core/quality.js";
 import { PerfTest } from "./ui/perf.js";
 import { Scenes } from "./ui/scene.js";
@@ -582,7 +583,7 @@ const UP = new THREE.Vector3(0, 1, 0), WATER = new THREE.Color("#cdeef0");
 export async function boot(root) {
   const given = local && new URLSearchParams(location.search).get("seed");
   seed(given ? +given : Date.now());
-  await loadPhysics();
+  await Promise.all([loadPhysics(), loadCast()]);
   const game = new Game(root);
   if (local) window.__loco = { game, T, settings, Thug, THREE, sound }; // for the automated checks only
 }

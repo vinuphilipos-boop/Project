@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { damp } from "../core/util.js";
 import { BONES, SLOTS } from "./body.js";
+import { audition } from "./cast.js";
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const v = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -20,6 +21,9 @@ export class Figure {
     this.foreL = node(this.armL, 0, -0.3, 0); this.foreR = node(this.armR, 0, -0.3, 0);
     this.legL = node(this.tilt, -0.12, -0.04, 0); this.legR = node(this.tilt, 0.12, -0.04, 0);
     this.shinL = node(this.legL, 0, -0.42, 0); this.shinR = node(this.legR, 0, -0.42, 0);
+    // look.role: one of the ready-made characters plays this part, with shoulders and hips of their own width
+    this.who = look.role ? audition(look.role) : null;
+    if (this.who) { const { sx, hx } = this.who; this.armL.position.x = -sx; this.armR.position.x = sx; this.legL.position.x = -hx; this.legR.position.x = hx; }
     this.bones = BONES.map((k) => this[k]); this.paint = new Float32Array(SLOTS.length * 4);
     // What they wear. Anything left out is hidden; sleeves are bare arms unless given.
     const n = made++, plain = { sleeve: look.skin, arm: look.long ? look.shirt : null, panel: look.open === false ? null : look.trim, trim: look.shirt, beard: null, skirt: null, cap: null, long: null, gunR: "#ffffff", gunL: "#ffffff", shotgun: "#ffffff" };

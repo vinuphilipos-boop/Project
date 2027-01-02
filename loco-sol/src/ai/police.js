@@ -20,7 +20,7 @@ export class Cop extends Thug {
   constructor(game, at, squad = false) {
     super(game, at, false, squad ? T.squad : T.officer);
     this.cop = true; this.squad = squad;
-    this.fig = new Figure({ skin: pick(SKIN), ...(squad ? SQUAD : OFFICER) }); this.fig.gun = "pistol";
+    this.fig = new Figure({ role: squad ? "squad" : "officer", skin: pick(SKIN), ...(squad ? SQUAD : OFFICER) }); this.fig.gun = "pistol";
     this.beat = null; this.post = null; this.unit = null; this.loop = null; this.s = 0; this.dir = rnd() < 0.5 ? -1 : 1; this.wait = 0; this.spots = false; this.through = false; this.door = Math.floor(rnd() * 60);
   }
   get hostile() { return this.g.law.stars > 0; }

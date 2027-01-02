@@ -23,7 +23,7 @@
   const box = document.getElementById("boot"), text = document.getElementById("boot-text"), retry = document.getElementById("boot-retry");
   const fail = (message) => { text.textContent = message; retry.hidden = false; };
   retry.addEventListener("click", () => location.reload());
-  const slow = setTimeout(() => { text.textContent = "Still loading. The first visit downloads about 2 MB."; }, 8000);
+  const slow = setTimeout(() => { text.textContent = "Still loading. The first visit downloads about 4 MB."; }, 8000);
   const gl = () => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } };
   if (typeof WebAssembly !== "object") fail("This browser doesn't support WebAssembly, which the game needs. Try an up-to-date Chrome, Edge, Firefox or Safari.");
   else if (!gl()) fail("This browser can't show 3D graphics (WebGL 2). Try an up-to-date browser, or turn on hardware acceleration in its settings.");

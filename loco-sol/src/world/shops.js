@@ -19,7 +19,7 @@ const KEEPERS = {
 export class Shops {
   constructor(game) {
     this.g = game; this.list = TOWN.places.filter((p) => p.shop); this.staff = [...TOWN.places.filter((p) => p.keeper), { id: "sheriff", keeper: { x: -111, z: -27.5, yaw: -Math.PI / 2 } }]; this.near = null;
-    for (const k of this.staff.map((p) => p.id)) KEEPERS[k].fig = new Figure(KEEPERS[k]);
+    for (const k of this.staff.map((p) => p.id)) KEEPERS[k].fig = new Figure({ role: k, ...KEEPERS[k] });
     this.reset();
   }
   reset() { this.near = null; this.outfit = "red"; this.owned = new Set(["red"]); this.g.player.wear(null); }

@@ -15,7 +15,7 @@ const a = new THREE.Vector3(), b = new THREE.Vector3();
 export class Thug {
   constructor(game, at, passive = false, k = T.thug) {
     this.g = game; this.k = k; this.cop = false; this.foe = game.player; this.gone = false; this.passive = passive;
-    this.fig = new Figure({ skin: pick(["#a86f48", "#c48a5e", "#8c5a3b"]), shirt: pick(SHIRTS), trim: "#c9733a", trousers: "#4b3b30", hair: "#231a16", hat: pick(["#5a4030", "#39312d", null]), boots: "#2c1e16" });
+    this.fig = new Figure({ role: "thug", skin: pick(["#a86f48", "#c48a5e", "#8c5a3b"]), shirt: pick(SHIRTS), trim: "#c9733a", trousers: "#4b3b30", hair: "#231a16", hat: pick(["#5a4030", "#39312d", null]), boots: "#2c1e16" });
     this.fig.gun = "pistol";
     this.pos = new THREE.Vector3(at.x, (at.y || 0) + 0.02, at.z); this.prev = this.pos.clone(); this.view = this.pos.clone();
     this.col = this.capsule();
