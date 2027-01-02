@@ -60,7 +60,7 @@ r = await run(() => { fresh(); const v = g.traffic.add("sedan", { x: 120, z: 100
 check("cars too, unharmed", r.far < 296 && r.turned && r.h === 100 && r.z < 278 && r.in && r.hp === 100, r);
 
 // ---- Day and night ----
-r = await run(() => { fresh(); const o = {}; const look = (h) => { g.day.hour = h; g.day.wait = 0; g.render(1 / 60); return [g.day.lamps, g.scene.background.getHex(), g.sun.intensity, g.town.panes.emissiveIntensity]; }; o.noon = look(12); o.night = look(23); g.day.hour = 23.9; adv(12); o.past = g.day.hour; g.day.fix(18); adv(5); o.held = g.day.hour; g.day.fix(null); adv(60); o.on = g.day.hour; return o; });
+r = await run(() => { fresh(); const o = {}; const look = (h) => { g.day.hour = h; g.day.wait = 0; g.render(1 / 60); return [g.day.lamps, g.scene.fog.color.getHex(), g.sun.intensity, g.town.panes.emissiveIntensity]; }; o.noon = look(12); o.night = look(23); g.day.hour = 23.9; adv(12); o.past = g.day.hour; g.day.fix(18); adv(5); o.held = g.day.hour; g.day.fix(null); adv(60); o.on = g.day.hour; return o; });
 check("lamps and windows light up at night, and go off by day", r.noon[0] === 0 && r.noon[3] === 0 && r.night[0] === 1 && r.night[3] > 0.5 && r.night[1] !== r.noon[1] && r.night[2] < r.noon[2] / 2, r);
 check("a day takes 24 minutes, wraps at midnight, and a mission can hold the clock", Math.abs(r.past - 0.1) < 0.02 && r.held === 18 && Math.abs(r.on - 19) < 0.02, r);
 

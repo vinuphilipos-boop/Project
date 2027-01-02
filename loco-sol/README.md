@@ -52,6 +52,7 @@ allows, then shows whether the device meets its target in the spec, with numbers
 - No build step. Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache-2.0) are in `vendor/`, unmodified.
 - The town is a hand-written list in `src/world/town.js`; the streets are in `src/world/roads.js`. `town.mjs` below checks that nothing stands in a road and that everything can still be reached.
 - The police are in `src/ai/law.js` (crimes, stars, who gets sent) and `src/ai/police.js` (officers, cars, helicopter). Their numbers are under `law` in `tuning.js`.
+- The picture's look (dusty light, haze, colour grade, glow) is in `src/render/`. Its strengths are under `look` in `tuning.js`; the sky and light for each hour are in `src/world/day.js`. The Low setting leaves out the glow pass.
 - Robberies are in `src/world/heists.js`, the land outside town in `src/world/country.js`.
 - Shops are in `src/world/shops.js`, cutscenes in `src/ui/scene.js`. Prices and timings are under `shops` and `scenes` in `tuning.js`.
 - Light through the day is the table at the top of `src/world/day.js`.

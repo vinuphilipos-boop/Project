@@ -2,13 +2,16 @@ import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { lerp, clamp } from "../core/util.js";
 import { TOWN } from "./town.js";
+import { light } from "../render/look.js";
 
-// hour: sky and haze, light from above, light from below, its strength, sun or moon colour, its strength, how lit the lamps are
+// hour: haze, haze towards the sun and its strength, top of the sky, far hills, light from above, light from below, its strength, sun or moon colour, its strength, how lit the lamps are, how much of the daytime grade
+const NIGHT = ["#161d38", "#33406a", 0.5, "#0c1126", "#0d1226", "#8fa3de", "#40385c", 1.15, "#a9c0ff"];
 const KEYS = [
-  [0, "#1b2444", "#8fa3de", "#40385c", 1.15, "#a9c0ff", 0.75, 1], [5, "#232a4a", "#8fa3de", "#40385c", 1.15, "#a9c0ff", 0.6, 1], [6.3, "#d98a6a", "#ffd0b0", "#7a5560", 1.2, "#ffb890", 0.5, 0.5],
-  [8, "#f0c08a", "#ffe9c9", "#a8693f", 1.6, "#fff0d0", 2.2, 0], [12, "#f2c893", "#fff0d8", "#b0764a", 1.75, "#fff6e0", 2.7, 0], [16.5, "#f0b878", "#ffe9c9", "#a8693f", 1.65, "#fff0d0", 2.5, 0],
-  [18.6, "#ec8f58", "#ffcfa0", "#96553f", 1.35, "#ffb070", 1.9, 0.25], [19.8, "#8a5068", "#c79ab8", "#5a4058", 1.15, "#ff9a78", 0.5, 0.9], [21, "#1f2746", "#8fa3de", "#40385c", 1.15, "#a9c0ff", 0.7, 1], [24, "#1b2444", "#8fa3de", "#40385c", 1.15, "#a9c0ff", 0.75, 1],
-].map(([h, sky, top, under, fill, sun, power, lamps]) => ({ h, sky: new THREE.Color(sky), top: new THREE.Color(top), under: new THREE.Color(under), fill, sun: new THREE.Color(sun), power, lamps }));
+  [0, ...NIGHT, 0.75, 1, 0], [5, ...NIGHT, 0.6, 1, 0], [6.3, "#a8705c", "#ffb37e", 1.1, "#8a7f90", "#5a4048", "#ffd0b0", "#7a5560", 1.1, "#ffb890", 0.7, 0.5, 0.5],
+  [8, "#d0a478", "#ffe294", 2.3, "#e8cca6", "#8a6a44", "#f6ead8", "#a07050", 1.5, "#ffe4c4", 2.9, 0, 1], [12, "#d6b38c", "#ffeab0", 2.1, "#e2d8c0", "#94754c", "#f8f0e0", "#a47654", 1.6, "#ffeed8", 3.2, 0, 1],
+  [16.5, "#cf9c6c", "#ffdf88", 2.4, "#ecc99a", "#86643e", "#f4e6d4", "#9c6c4c", 1.5, "#ffdfbc", 3.1, 0, 1], [18.6, "#b8794c", "#ffc070", 2.2, "#b89880", "#6e4630", "#ffcfa0", "#7c4834", 1.05, "#ffac66", 2.3, 0.25, 0.9],
+  [19.8, "#6a4250", "#d97a5a", 0.9, "#4a3e58", "#3a2838", "#c79ab8", "#5a4058", 1.1, "#ff9a78", 0.5, 0.9, 0.35], [21, ...NIGHT, 0.7, 1, 0], [24, ...NIGHT, 0.75, 1, 0],
+].map(([h, haze, glow, blaze, high, hill, top, under, fill, sun, power, lamps, day]) => ({ h, haze: new THREE.Color(haze), glow: new THREE.Color(glow).multiplyScalar(blaze), high: new THREE.Color(high), hill: new THREE.Color(hill), top: new THREE.Color(top), under: new THREE.Color(under), fill, sun: new THREE.Color(sun), power, lamps, day }));
 const MOON = new THREE.Vector3(-0.5, 0.78, -0.37), v = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** Time of day: light, sky, lamps and headlights. A full day takes 24 minutes. */
@@ -38,13 +41,15 @@ export class Day {
     if ((this.wait -= real) <= 0) { // a few times a second is plenty
       this.wait = 0.25;
       const i = Math.max(1, KEYS.findIndex((k) => k.h >= h)), a = KEYS[i - 1], b = KEYS[i], t = (h - a.h) / (b.h - a.h);
-      const sky = g.scene.background.copy(a.sky).lerp(b.sky, t); g.scene.fog.color.copy(sky);
+      const sky = g.scene.fog.color.copy(a.haze).lerp(b.haze, t); light.uHaze.value.copy(sky);
+      light.uGlow.value.copy(a.glow).lerp(b.glow, t); light.uTop.value.copy(a.high).lerp(b.high, t); light.uHill.value.copy(a.hill).lerp(b.hill, t); light.uDay.value = lerp(a.day, b.day, t);
       this.hemi.color.copy(a.top).lerp(b.top, t); this.hemi.groundColor.copy(a.under).lerp(b.under, t); this.hemi.intensity = lerp(a.fill, b.fill, t);
       g.sun.color.copy(a.sun).lerp(b.sun, t); g.sun.intensity = lerp(a.power, b.power, t);
       if (h > 5.9 && h < 20.2) { const w = Math.PI * (Math.round(h * 30) / 30 - 5.6) / 14.9; this.dir.set(Math.cos(w) * 0.8, Math.max(0.42, Math.sin(w)), 0.38).normalize(); } else this.dir.copy(MOON);
+      light.uSun.value.copy(this.dir); light.uSide.value.set(this.dir.x, this.dir.z).normalize();
       this.lamps = lerp(a.lamps, b.lamps, t); this.town.panes.emissiveIntensity = this.lamps * 0.95;
       this.pool.opacity = this.lamps * 0.5; this.pools.visible = this.beams.visible = this.lamps > 0.05;
-      const dust = this.storm ||= g.scene.getObjectByName("storm"); dust.material.color.copy(sky).lerp(WARM, 0.35 * (1 - this.lamps * 0.85));
+      const dust = this.storm ||= g.scene.getObjectByName("storm"); dust.material.color.copy(sky).lerp(WARM, 0.15 * (1 - this.lamps * 0.85));
       const p = g.player.pos, near = TOWN.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) + Math.abs(l.floor - p.y) * 2 })).filter((o) => o.d < 30).sort((x, y) => x.d - y.d);
       this.real.forEach((r, k) => { const o = near[k]; r.userData.want = o ? (o.l.inside ? 1 : this.lamps) * clamp((30 - o.d) / 10, 0, 1) * 26 : 0; if (o) r.position.set(o.l.x, o.l.y - 0.2, o.l.z); });
     }

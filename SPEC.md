@@ -189,6 +189,7 @@ There are no stunt ramps (removed on request).
 - **Enterable buildings** share the same space as the outside world. No loading screens.
 - **Edge of the world:** canyon walls and a dust storm. Entering the storm shows a warning, then turns the player around. Police and mission targets never path into it.
 - **Day and night:** a 24-minute day. Lamps and windows use emissive materials; only a few real lights exist at once. Missions can fix the time; it returns smoothly afterwards.
+- **Look:** sun-bleached and dusty, after Total Overdose: pale gold sky, haze that brightens towards the sun and swallows the distance, hazy hills on the horizon, faded colours with brown shadows, glow, darker edges, dry grainy ground and teal water. Art stays made in code.
 - **Short cutscenes:** about 3 s when the police first arrive in a chase (the world stands still, so nothing is lost or cleared) and when the player walks into a shop, the market, the bank or the jeweller's (the town carries on; the player can't be hurt). None while wanted, and none again within 20 s of leaving. Reaching a marker only shows a message. Skippable, and can be turned off in settings.
 - **Minimap:** player, objectives, shops, police, search area, and a road route to the chosen marker. A full map opens from pause, and a marker can be placed on it. When no road reaches the marker, the route ends at the nearest road.
 - **Collectibles:** 30 hidden "sun coins", mostly reached by stunts. Each pays $100, and every 10 gives an outfit. They are saved immediately and never respawn.
@@ -377,6 +378,7 @@ Subtitles on by default with a size setting; reduced camera shake and flashing; 
 | Traffic / parked vehicles | 14 / 20 | 8 / 10 | 5 / 6 |
 | Police and enemies active | 20 | 14 | 10 |
 | View distance | 400 m | 220 m | 140 m, with haze |
+| Glow and film pass | Yes | Yes | No; same colour grade and haze |
 | Shadows | Full | Player and vehicles | Simple blobs |
 | Draw calls | 300 | 150 | 90 |
 | Triangles in view | 500k | 200k | 100k |

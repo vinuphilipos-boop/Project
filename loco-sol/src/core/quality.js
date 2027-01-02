@@ -16,7 +16,7 @@ export class Quality {
   reset() { this.res = this.trim = 0; this.low = this.good = this.frames = this.time = 0; this.wait = 10; this.sinceRestore = 99; this.log = []; this.apply(); }
   apply() {
     const b = this.base, off = (n) => this.trim > TRIMS.indexOf(n);
-    this.now = { ...b, shadow: off("shadows") ? 0 : b.shadow, civilians: off("civilians") ? Math.ceil(b.civilians / 3) : b.civilians,
+    this.now = { ...b, shadow: off("shadows") ? 0 : b.shadow, post: b.post && !off("shadows"), civilians: off("civilians") ? Math.ceil(b.civilians / 3) : b.civilians,
       traffic: off("traffic") ? Math.ceil(b.traffic / 2) : b.traffic, parked: off("traffic") ? Math.ceil(b.parked / 2) : b.parked, view: off("view") ? Math.max(90, b.view * 0.6) : b.view };
     this.g.applyQuality(this.now, Math.min(devicePixelRatio, b.pixels) * RES[this.res]);
   }
@@ -30,7 +30,7 @@ export class Quality {
     p.t += real;
     if (p.n < 72) return;
     const fps = 60 / p.t, memory = navigator.deviceMemory || 8;
-    settings.detected = this.g.input.touch ? (memory <= 4 || p.cpu > 60 || fps < 40 ? "budget" : "mid") : fps < 35 || p.cpu > 90 ? "mid" : "desktop";
+    settings.detected = this.g.input.touch ? (memory <= 4 || p.cpu > 60 || fps < 50 ? "budget" : "mid") : fps < 35 || p.cpu > 90 ? "mid" : "desktop";
     this.probe = null; saveSettings();
     if (settings.quality === "auto") this.use(settings.detected);
   }

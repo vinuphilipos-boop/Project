@@ -115,10 +115,19 @@ export const T = {
   crowd: { walk: 1.35, flee: 5.6, fleeTime: 5, dazed: 2.5, hearing: 26, near: 85 },
 
   // Starting budgets per device class. The scaler trims from here; handling and rules never change.
+  // The dusty, sun-bleached picture. Colours for each hour are in world/day.js.
+  look: {
+    exposure: 1.12, saturation: [0.84, 0.95], contrast: 0.36, // saturation: by day, by night
+    shadows: [1.02, 0.94, 0.92], highlights: [1.03, 0.965, 0.79], // tints
+    haze: 2.1, hills: [0.18, 0.28], // haze: how fast distance fades; hills: height of the near and far ones
+    bloom: { from: 0.75, full: 1.6, soft: 0.06, spread: 0.8, power: 0.2 }, vignette: 0.42, grain: 0.014,
+    water: { deep: [0.011, 0.04, 0.056], shallow: [0.03, 0.095, 0.115], net: [0.026, 0.064, 0.074] },
+  },
+
   quality: {
-    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, pixels: 2, bodies: 12, lights: 4, draws: 300, tris: 500000, floor: 54 },
-    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, pixels: 1.5, bodies: 6, lights: 2, draws: 150, tris: 200000, floor: 28 },
-    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, pixels: 1.25, bodies: 6, lights: 0, draws: 90, tris: 100000, floor: 20 },
+    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, post: true, pixels: 2, bodies: 12, lights: 4, draws: 300, tris: 500000, floor: 54 },
+    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, post: true, pixels: 1.5, bodies: 6, lights: 2, draws: 150, tris: 200000, floor: 28 },
+    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, post: false, pixels: 1.25, bodies: 6, lights: 0, draws: 90, tris: 100000, floor: 20 },
   },
 
   difficulty: {

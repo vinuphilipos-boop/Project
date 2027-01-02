@@ -10,6 +10,9 @@ import { BoxBatch } from "./world/batch.js";
 import { TOWN, EDGE } from "./world/town.js";
 import { buildTown } from "./world/build.js";
 import { Day } from "./world/day.js";
+import { dressAll, light } from "./render/look.js";
+import { Post } from "./render/post.js";
+import { sky } from "./render/sky.js";
 import { Barrels } from "./world/barrels.js";
 import { Fx, FX_COLORS } from "./world/fx.js";
 import { POSES } from "./world/figure.js";
@@ -53,12 +56,13 @@ class Game {
 
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: !this.input.touch, powerPreference: "high-performance" });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
-    root.prepend(r.domElement);
+    r.toneMapping = THREE.CustomToneMapping; r.info.autoReset = false; // the grade in render/look.js; one frame is several passes
+    this.post = new Post(r); this.shade = document.createElement("div"); this.shade.className = "shade";
+    root.prepend(r.domElement, this.shade);
     this.canvas = r.domElement;
 
     const s = this.scene = new THREE.Scene();
-    s.background = new THREE.Color("#f0b878"); s.fog = new THREE.Fog("#f0b878", 45, 130);
+    s.fog = new THREE.Fog("#f0b878", 45, 130); s.add(sky());
     const hemi = new THREE.HemisphereLight("#ffe9c9", "#a8693f", 1.7); s.add(hemi);
     const sun = this.sun = new THREE.DirectionalLight("#fff0d0", 2.6);
     sun.position.set(22, 34, 16);
@@ -102,6 +106,7 @@ class Game {
       b.addEventListener("click", () => this.fill()); this.rotate.append(b);
     }
 
+    dressAll(s);
     this.listen();
     this.resize();
     this.setTouch(this.input.touch);
@@ -119,12 +124,13 @@ class Game {
   applyQuality(q, pixels) {
     const sh = this.sun.shadow, size = q.shadow === 2 ? 2048 : 1024, r = q.shadow === 2 ? 42 : 24;
     this.renderer.setPixelRatio(pixels);
+    this.post.use(q.post, this.input.touch ? 0 : 4); this.shade.hidden = this.post.on;
     this.sun.castShadow = q.shadow > 0; this.blobs.visible = !q.shadow;
     for (const m of this.town.meshes) m.castShadow = q.shadow === 2;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; }
     this.day.quality(q.lights);
     Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 120 }); sh.camera.updateProjectionMatrix();
-    this.scene.fog.near = q.view * 0.35; this.scene.fog.far = q.view;
+    this.scene.fog.near = q.view * 0.06; this.scene.fog.far = q.view;
     this.cam.cam.far = q.view * 1.1; this.cam.cam.updateProjectionMatrix();
   }
 
@@ -564,7 +570,8 @@ class Game {
     let near = 999; for (const u of this.law.sirens) near = Math.min(near, u.pos.distanceTo(eye)); const heli = this.law.heli, live = this.mode === "play" && !back;
     sound.siren(live && this.law.stars ? clamp(1 - near / 110, 0, 1) : 0); sound.rotor(live && heli ? clamp(1 - heli.pos.distanceTo(eye) / 110, 0, 1) : 0);
     if (this.mode !== "title") this.hud.update(real);
-    this.renderer.render(this.scene, this.cam.cam);
+    light.uTime.value = (light.uTime.value + real) % 3600;
+    this.post.render(this.scene, this.cam.cam);
   }
 }
 const UP = new THREE.Vector3(0, 1, 0), WATER = new THREE.Color("#cdeef0");

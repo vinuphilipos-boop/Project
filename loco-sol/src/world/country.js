@@ -7,8 +7,8 @@ const shore = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.r
 export const wet = (x, z) => { const e = shore(x, z); return e >= 1 ? 0 : Math.min(1, (1 - e) / 0.2) * LAKE.depth; };
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const SAND = [223, 184, 120], BEACH = [240, 219, 166], BED = [170, 150, 104];
-const LANDS = [[[150, 152, 74], (x) => -x], [[112, 138, 74], (x, z) => -z], [[201, 118, 74], (x) => x], [[230, 199, 138], (x, z) => z]]; // west, north, east, south
+const SAND = [214, 178, 146], BEACH = [230, 204, 174], BED = [170, 150, 104];
+const LANDS = [[[184, 158, 112], (x) => -x], [[136, 138, 96], (x, z) => -z], [[200, 126, 92], (x) => x], [[222, 188, 156], (x, z) => z]]; // west, north, east, south
 /** Colour of the ground, 0 to 255 each for red, green and blue. Neighbouring lands fade into each other. */
 export function landAt(x, z) {
   let sum = 0, c = [0, 0, 0];

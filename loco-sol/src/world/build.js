@@ -3,6 +3,7 @@ import { TOWN, SIZE } from "./town.js";
 import { streets, blocks, ROAD, RING } from "./roads.js";
 import { LAKE, landAt, wet } from "./country.js";
 import { tiltOf } from "../physics/world.js";
+import { ground as dirtShade, water } from "../render/look.js";
 
 const FACES = [
   [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
@@ -79,21 +80,21 @@ export function buildTown(scene, physics) {
   for (const b of TOWN.flats) flat(b.over ? paint : patches, b.x, b.z, b.w, b.d, b.color);
   for (const [x0, z0, x1, z1] of blocks) { // a kerb-side strip all the way round
     const w = x1 - x0 - 10, d = z1 - z0 - 10, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
-    for (const s of [-1, 1]) { flat(roads, x, z + s * (d / 2 - 2.6), w, 5.2, "#c9a06c"); flat(roads, x + s * (w / 2 - 2.6), z, 5.2, d - 10.4, "#c9a06c"); }
+    for (const s of [-1, 1]) { flat(roads, x, z + s * (d / 2 - 2.6), w, 5.2, "#bfa283"); flat(roads, x + s * (w / 2 - 2.6), z, 5.2, d - 10.4, "#bfa283"); }
   }
   for (const s of streets) {
-    const x = (s.a.x + s.b.x) / 2, z = (s.a.z + s.b.z) / 2, across = s.a.z === s.b.z, l = Math.abs(s.b.x - s.a.x) + Math.abs(s.b.z - s.a.z), color = s.fast ? "#6a5b55" : "#7d6a5c";
+    const x = (s.a.x + s.b.x) / 2, z = (s.a.z + s.b.z) / 2, across = s.a.z === s.b.z, l = Math.abs(s.b.x - s.a.x) + Math.abs(s.b.z - s.a.z), color = s.fast ? "#7b7b7f" : "#8b8988";
     flat(roads, x, z, across ? l - ROAD : ROAD, across ? ROAD : l - ROAD, color);
-    for (let k = -l / 2 + 9; k <= l / 2 - 9; k += 6) flat(paint, across ? x + k : x, across ? z : z + k, across ? 2.4 : 0.16, across ? 0.16 : 2.4, "#ecd9a8");
-    if (s.fast) for (const e of [-1, 1]) flat(paint, across ? x : x + e * 4.7, across ? z + e * 4.7 : z, across ? l - ROAD : 0.14, across ? 0.14 : l - ROAD, "#ecd9a8");
+    for (let k = -l / 2 + 9; k <= l / 2 - 9; k += 6) flat(paint, across ? x + k : x, across ? z : z + k, across ? 2.4 : 0.16, across ? 0.16 : 2.4, "#eee9dc");
+    if (s.fast) for (const e of [-1, 1]) flat(paint, across ? x : x + e * 4.7, across ? z + e * 4.7 : z, across ? l - ROAD : 0.14, across ? 0.14 : l - ROAD, "#eee9dc");
   }
   const seen = new Set();
-  for (const s of streets) for (const j of [s.a, s.b]) if (!seen.has(j)) { seen.add(j); flat(roads, j.x, j.z, ROAD, ROAD, Math.abs(j.x) === RING || Math.abs(j.z) === RING ? "#6a5b55" : "#7d6a5c"); }
+  for (const s of streets) for (const j of [s.a, s.b]) if (!seen.has(j)) { seen.add(j); flat(roads, j.x, j.z, ROAD, ROAD, Math.abs(j.x) === RING || Math.abs(j.z) === RING ? "#7b7b7f" : "#8b8988"); }
 
-  const map = plaster(), solid = new THREE.MeshLambertMaterial({ vertexColors: true, map });
+  const map = plaster(), soil = dirt(), solid = new THREE.MeshLambertMaterial({ vertexColors: true, map });
   const panes = new THREE.MeshLambertMaterial({ color: "#5d7a80", emissive: "#ffb65c", emissiveIntensity: 0 });
   const meshes = [...walls.values()].map((m) => m.mesh(solid));
-  const layers = [ground, patches, roads, paint].map((m, i) => m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map, polygonOffset: true, polygonOffsetFactor: 4 - i, polygonOffsetUnits: (4 - i) * 4 })));
+  const layers = [ground, patches, roads, paint].map((m, i) => m.mesh(dirtShade(new THREE.MeshLambertMaterial({ vertexColors: true, map: soil, polygonOffset: true, polygonOffsetFactor: 4 - i, polygonOffsetUnits: (4 - i) * 4 }))));
   layers.forEach((m, i) => { m.renderOrder = 4 - i; }); // last, so the ground behind buildings is never painted
   const inside = new Merger(); for (const g of ALWAYS) inside.box({ ...g, color: "#ffd89a" });
   const lit = [...glass.values()].map((m) => m.mesh(panes)), bulbs = inside.mesh(new THREE.MeshBasicMaterial({ color: "#ffd89a" }));
@@ -113,11 +114,11 @@ function land() {
 function lake() {
   const m = new Merger(), rings = 8, n = 48;
   for (let r = 0; r <= rings; r++) for (let i = 0; i <= n; i++) {
-    const k = r / rings, t = i / n * Math.PI * 2, x = LAKE.x + Math.cos(t) * LAKE.rx * k, z = LAKE.z + Math.sin(t) * LAKE.rz * k; c.set("#3f97a3").lerp(new THREE.Color("#9fd0c4"), k ** 6);
+    const k = r / rings, t = i / n * Math.PI * 2, x = LAKE.x + Math.cos(t) * LAKE.rx * k, z = LAKE.z + Math.sin(t) * LAKE.rz * k; c.set("#ffffff");
     m.pos.push(x, 0.03 + wet(x, z), z); m.nor.push(0, 1, 0); m.uv.push(x / 2, z / 2); m.col.push(c.r, c.g, c.b);
   }
   for (let r = 0; r < rings; r++) for (let i = 0; i < n; i++) { const a = r * (n + 1) + i, b = a + n + 1; m.idx.push(a, a + 1, b + 1, a, b + 1, b); }
-  const o = m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false })); o.name = "lake"; return o;
+  const o = m.mesh(water(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }))); o.name = "lake"; return o;
 }
 
 /** Dust hanging in front of the canyon walls. */
@@ -134,21 +135,24 @@ function storm() {
   mesh.name = "storm"; return mesh;
 }
 
-/** Speckled plaster with a faint line every metre, which helps the eye judge speed and distance. */
-function plaster() {
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 128;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#f4f4f4"; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 700; i++) {
-    const v = 215 + ((i * 37) % 40);
-    g.fillStyle = `rgb(${v},${v},${v})`;
-    g.fillRect((i * 53) % 128, (i * 97 + (i >> 3) * 31) % 128, 1 + (i % 3), 1 + (i % 2));
-  }
-  g.strokeStyle = "rgba(90,60,40,.16)"; g.strokeRect(0.5, 0.5, 64, 64); g.strokeRect(64.5, 64.5, 64, 64);
-  const t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+/** Smooth noise that repeats every n cells; 0 to 1. */
+const hash = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+function noise(u, v, n, k) {
+  const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), e = (t) => t * t * (3 - 2 * t), a = e(x - i), b = e(y - j), at = (p, r) => hash((p % n + n) % n, (r % n + n) % n, k);
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
 }
+/** A repeating grey picture from a function of (u, v), each 0 to 1. */
+function paper(size, shade) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = size;
+  const g = cv.getContext("2d"), im = g.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const v = 255 * shade(x / size, y / size, hash(x, y, 9)), i = (y * size + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
+}
+/** Weathered plaster: stains, grain, and faint courses every metre to help the eye judge speed and distance. */
+const plaster = () => paper(256, (u, v, r) => {
+  const stain = noise(u, v, 4, 1) * 0.5 + noise(u, v, 9, 2) * 0.3 + noise(u * 3 % 1, v, 30, 3) * 0.2, line = Math.min(u * 2 % 1, v * 2 % 1) < 0.012 ? 0.07 : 0;
+  return Math.min(1, 0.8 + 0.22 * stain + 0.05 * (r - 0.5) - line - (noise(u, v, 24, 4) > 0.8 ? 0.06 : 0));
+});
+/** Dry dirt: soft patches, grit and a few stones. */
+const dirt = () => paper(256, (u, v, r) => 0.66 + 0.2 * noise(u, v, 5, 5) + 0.12 * noise(u, v, 17, 6) + 0.14 * (noise(u, v, 60, 7) - 0.5) + 0.08 * (r - 0.5) - (noise(u, v, 42, 8) > 0.87 ? 0.14 : 0));
