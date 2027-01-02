@@ -1,2 +1,3 @@
 # A supplied character pack without a licence: not for a public repository
 assets/
+__pycache__/
