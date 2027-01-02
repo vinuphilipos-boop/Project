@@ -63,8 +63,9 @@ function skull(y) {
 
 const STEEL = [0.035, 0.036, 0.042], LIGHT = [0.13, 0.135, 0.15], WOOD = [0.16, 0.06, 0.025];
 const pistol = (m, x, bone, slot, fine) => { const g = (y, z, w, h, d, c) => m.box(x, 1.1 + y, z, w, h, d, slot, bone, c); g(-0.43, -0.022, 0.03, 0.23, 0.034, LIGHT); g(-0.42, 0.004, 0.026, 0.2, 0.022, STEEL); g(-0.335, 0.045, 0.03, 0.045, 0.1, WOOD); if (fine) { g(-0.385, 0.03, 0.008, 0.05, 0.03, STEEL); g(-0.535, -0.042, 0.006, 0.012, 0.01, STEEL); g(-0.322, -0.04, 0.01, 0.02, 0.016, STEEL); } };
-/** Just the gun in the right hand, for the ready-made characters. */
-export function pistolGeometry(fine) { const m = new Mesher(); pistol(m, 0.235, 6, S.gunR, fine); return m.geometry(); }
+const shotgun = (m) => { const g = (y, z, w, h, d, c) => m.box(0.235, 1.1 + y, z, w, h, d, S.shotgun, 6, c); g(-0.66, -0.02, 0.03, 0.46, 0.03, STEEL); g(-0.62, 0.014, 0.027, 0.36, 0.026, LIGHT); g(-0.59, 0.016, 0.044, 0.15, 0.044, WOOD); g(-0.4, 0.002, 0.042, 0.13, 0.062, LIGHT); g(-0.29, 0.03, 0.036, 0.13, 0.056, WOOD); g(-0.16, 0.055, 0.036, 0.17, 0.085, WOOD); };
+/** Just the guns, for the ready-made characters. all: also a second pistol and the shotgun. */
+export function gunGeometry(fine, all) { const m = new Mesher(); pistol(m, 0.235, 6, S.gunR, fine); if (all) { pistol(m, -0.235, 5, S.gunL, fine); shotgun(m); } return m.geometry(); }
 
 /** fine: near the camera. Otherwise about a third of the triangles. */
 export function bodyGeometry(fine) {
@@ -127,7 +128,7 @@ export function bodyGeometry(fine) {
 
   // Guns point down the forearm, grip towards the back of it
   for (const [x, bone, slot] of [[0.235, 6, S.gunR], [-0.235, 5, S.gunL]]) pistol(m, x, bone, slot, fine);
-  { const g = (y, z, w, h, d, c) => m.box(0.235, 1.1 + y, z, w, h, d, S.shotgun, 6, c); g(-0.66, -0.02, 0.03, 0.46, 0.03, STEEL); g(-0.62, 0.014, 0.027, 0.36, 0.026, LIGHT); g(-0.59, 0.016, 0.044, 0.15, 0.044, WOOD); g(-0.4, 0.002, 0.042, 0.13, 0.062, LIGHT); g(-0.29, 0.03, 0.036, 0.13, 0.056, WOOD); g(-0.16, 0.055, 0.036, 0.17, 0.085, WOOD); }
+  shotgun(m);
 
   // The skirt's hem follows whichever leg is on that side
   for (let i = 0; i < m.rig.length; i += 4) if (m.rig[i + 3] === S.skirt) { const x = m.pos[i / 4 * 3], y = m.pos[i / 4 * 3 + 1]; m.rig[i + 1] = x < 0 ? 7 : 8; m.rig[i + 2] = Math.min(0.8, Math.max(0, (0.9 - y) * 2.2)) * Math.min(1, Math.abs(x) * 9 + 0.3); }

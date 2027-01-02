@@ -46,7 +46,7 @@ export class People {
   add(fig) {
     const e = fig.root.matrixWorld.elements, x = e[12] - this.eye.x, y = e[13] - this.eye.y, z = e[14] - this.eye.z, d = Math.hypot(x, y, z), near = d < this.reach;
     if (d > 12 && x * this.dir.x + y * this.dir.y + z * this.dir.z < d * 0.3) return; // well out of view, and too far off to cast a shadow into it
-    if (fig.who) return this.cast.add(fig, near);
+    if (fig.who) return this.cast.add(fig, near || fig.hero);
     (near && this.near.n < this.near.max ? this.near : this.far).add(fig);
   }
   end() { this.near.end(); this.far.end(); this.cast.end(); }

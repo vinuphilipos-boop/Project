@@ -16,7 +16,7 @@ const seatRot = new THREE.Quaternion(), leanRot = new THREE.Quaternion(), AXIS_Z
 export class Player {
   constructor(game) {
     this.g = game;
-    this.fig = new Figure(LOOK);
+    this.fig = new Figure({ role: "hero", ...LOOK });
     this.col = game.physics.capsule(P.radius, P.height, PLAYER, this);
     this.pos = new THREE.Vector3(); this.prev = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.safe = new THREE.Vector3(); this.view = new THREE.Vector3();
@@ -37,7 +37,7 @@ export class Player {
     this.safe.copy(this.pos);
   }
   /** Other clothes. Nothing given: the red shirt. */
-  wear(look) { this.fig = new Figure({ ...LOOK, ...look }); }
+  wear(look) { this.fig = new Figure({ role: "hero", ...LOOK, ...look, dye: look }); }
   get dead() { return this.state === "dead"; }
   get height() { return this.low ? P.lowHeight : P.height; }
   /** Busy states can't shoot, reload or punch. */

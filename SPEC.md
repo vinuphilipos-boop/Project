@@ -15,7 +15,7 @@ A browser-based, open-world, third-person action game. The player shoots, dives,
 | Devices | Desktop keyboard and mouse; phones and tablets by touch. No gamepad |
 | Technology | HTML, CSS, plain JavaScript modules, libraries committed to the repo, no build step |
 | Physics | Real physics engine, including vehicles |
-| Assets | Made in code: models, animation, sound, music. Exception, on request: everyone but the player is a character from a supplied pack, animated in code |
+| Assets | Made in code: models, animation, sound, music. Exception, on request: everybody is a character from a supplied pack, animated in code |
 | Combat | Stunts are the core; standing still gets you hurt |
 | Touch aiming | Strong auto-aim |
 | World | About 600 m square: a town with countryside around it, climbable rooftops, a dozen enterable buildings |
@@ -377,7 +377,7 @@ Subtitles on by default with a size setting; reduced camera shake and flashing; 
 | Civilians near player | 40 | 20 | 12 |
 | Traffic / parked vehicles | 14 / 20 | 8 / 10 | 5 / 6 |
 | Police and enemies active | 20 | 14 | 10 |
-| View distance | 400 m | 220 m | 140 m, with haze |
+| View distance | 400 m | 220 m | 120 m, with haze |
 | Glow and film pass | Yes | Yes | No; same colour grade and haze |
 | Shadows | Full | Player and vehicles | Simple blobs |
 | Draw calls | 300 | 150 | 90 |
@@ -445,7 +445,7 @@ It follows the pattern of the repo's other apps, and is published at `https://vi
 - Static town geometry is merged by block and material; props, windows and crowds are instanced.
 - Characters are one smooth jointed body each (face, hair, hands, clothes, shoes), shaped and animated in code by blending poses, and all drawn together. Outfits, hats and guns are parts of the same body that are switched on or off.
 - Vehicles are built in code: wheel arches, bumpers, lights, glass, seats and steel wheels. Each has its own dust and rust, and damage bends the loose panels.
-- The supplied characters are slimmed to about 3,000 triangles (850 further off), given the game's joints, and drawn together in one call. Civilians, gang, police and armoured police never share a face. If the files don't load, the built-in bodies are used.
+- The supplied characters are slimmed to about 3,000 triangles (850 further off), given the game's joints, and drawn together in one call. The player is the man in the grey waistcoat, and the tailor's outfits recolour his clothes. Civilians, gang, police and armoured police never share a face with each other or with him. If the files don't load, the built-in bodies are used.
 - Scenery is built in code too: leafy trees, rough rock, shutters, shop signs, posters, billboards and wires. Solid shapes stay plain boxes, so stunt routes don't depend on looks. Scrub and grass are only drawn nearby (`T.quality`: `brush`). Signs glow at night.
 - People and vehicles use a simpler version past a set distance, which is shorter on phones (`T.quality`: `people`, `cars`). Ragdolls are limited to 4 at once on phones; further victims use a canned fall.
 - Full physics and AI run within about 80 m of the player. Beyond that, people and traffic move along paths without physics, or are recycled.

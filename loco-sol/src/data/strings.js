@@ -33,7 +33,7 @@ export const S = {
   shop: { enter: "Shop", sell: (n) => `Sell, $${n}`, all: "Everything", nothing: "You've nothing to sell. Rob the jeweller or the bank first.", closed: "Closed while you're wanted", leave: "Leave", cash: (n) => `You have $${n}`, buy: (n) => `Buy, $${n}`, wear: "Wear", bought: (n) => `${n}: done`,
     poor: (n) => `You need $${n} more`, full: "You can't carry any more", room: "Not enough room for these", healthy: "You're at full health", wearing: "You're wearing it",
     titles: { guns: "Guns", food: "Food", clothes: "Outfits", market: "Market" },
-    items: { shells: "6 shotgun shells", box: "18 shotgun shells", bomb: "Bomb, for the bank vault", snack: "Snack, 25 health", meal: "Meal, full health", red: "Red shirt", denim: "Denim", ranch: "Ranch hand", suit: "Black suit", star: "Stage star" } },
+    items: { shells: "6 shotgun shells", box: "18 shotgun shells", bomb: "Bomb, for the bank vault", snack: "Snack, 25 health", meal: "Meal, full health", red: "Grey waistcoat", denim: "Denim", ranch: "Ranch hand", suit: "Black suit", star: "Stage star" } },
   practiceNote: "Practice has targets that don't shoot back.",
   paused: "Paused",
   resume: "Resume",
