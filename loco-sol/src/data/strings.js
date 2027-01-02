@@ -87,4 +87,10 @@ export const S = {
     ["Driving", "Left thumb steers. Above 30 km/h, getting out is a slow-mo leap"],
   ],
   btn: { fire: "Fire", jump: "Jump", dive: "Dive", roll: "Roll", weapon: "Weapon", rewind: "Rewind", pause: "Pause", gas: "Go", rev: "Brake", hand: "Hand-brake", exit: "Get out" },
+  // Painted on the scenery
+  signs: {
+    cantina: "CANTINA", guns: "ARMERÍA", food: "COMIDA", clothes: "ROPA", market: "MERCADO", bank: "BANCO", jewels: "JOYERÍA", clinic: "CLÍNICA", sheriff: "SHERIFF", warehouse: "BODEGA", hangar: "AERO SOL",
+    gas: "SOLGAS", gasShort: "SOL", fuel: "GASOLINA", gasLine: "NEXT STOP: LOCO", soda: "CHISPA", sodaLine: "THE FIZZ THAT BITES", welcome: "WELCOME TO", town: "LOCO SOL",
+    fiesta: "FIESTA", fiestaDay: "PLAZA, SATURDAY", wrestling: "LUCHA", tonight: "TONIGHT", wanted: "WANTED",
+  },
 };

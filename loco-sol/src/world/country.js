@@ -19,15 +19,15 @@ export function landAt(x, z) {
   return land.map((v) => Math.min(255, v * k));
 }
 
-export function country({ C, B, FLATS, add, house, look, room, lamp, stairs, rock, cactus, crate, barrel, COVER }) {
+export function country({ C, B, FLATS, prop, HIDE, add, house, look, room, lamp, stairs, rock, cactus, crate, barrel, COVER }) {
   const flat = (x, z, w, d, color) => FLATS.push({ x, z, w, d, color });
-  const pine = (x, z, h = 7) => { add(x, z, 0.5, 0.5, h * 0.45, C.dark, { plain: true }); [[3.2, 0.24, 0.3], [2.4, 0.46, 0.28], [1.4, 0.68, 0.32]].forEach(([w, y, t], i) => look(x, z, w, w, h * t, i % 2 ? "#3f6b45" : "#35603f", { y: h * y })); };
-  const tree = (x, z, h = 4.4) => { add(x, z, 0.5, 0.5, h * 0.5, C.dark, { plain: true }); look(x, z, 3.2, 3.2, h * 0.42, "#5c8a3e", { y: h * 0.42 }); look(x, z, 2.1, 2.1, h * 0.24, "#6b9a48", { y: h * 0.8 }); };
-  const palm = (x, z, h = 5) => { add(x, z, 0.38, 0.38, h, "#9a7248", { plain: true }); look(x, z, 4.4, 0.7, 0.16, "#4f8f4a", { y: h }); look(x, z, 0.7, 4.4, 0.16, "#5c9a50", { y: h + 0.05 }); look(x, z, 2.2, 2.2, 0.2, "#4f8f4a", { y: h + 0.14 }); };
+  const pine = (x, z, h = 7) => { add(x, z, 0.5, 0.5, h * 0.45, C.dark, HIDE); prop("pine", x, z, { h }); };
+  const tree = (x, z, h = 4.4) => { add(x, z, 0.5, 0.5, h * 0.5, C.dark, HIDE); prop("tree", x, z, { h }); };
+  const palm = (x, z, h = 5) => { add(x, z, 0.38, 0.38, h, "#9a7248", HIDE); prop("palm", x, z, { h }); };
   /** Round-shouldered ground: wide, shallow steps, so it can be walked up from any side. */
-  const hill = (x, z, w, d, n, color, top = color, run = 2.2) => { for (let i = 0; i < n; i++) add(x, z, w - 2 * run * i, d - 2 * run * i, 0.4, i === n - 1 ? top : color, { y: 0.4 * i, plain: true }); };
-  const bale = (x, z, y = 0) => { add(x, z, 1.9, 1.3, 1.15, "#d9b452", { y }); COVER.push({ x, z, y }); };
-  const field = (x, z, w, d, soil, crop, h) => { flat(x, z, w, d, soil); for (let k = -d / 2 + 1.5; k < d / 2 - 0.5; k += 3) look(x, z + k, w - 2, 0.9, h, crop); };
+  const hill = (x, z, w, d, n, color, top = color, run = 2.2) => { for (let i = 0; i < n; i++) add(x, z, w - 2 * run * i, d - 2 * run * i, 0.4, i === n - 1 ? top : color, { y: 0.4 * i, plain: true, slope: 1.1 }); };
+  const bale = (x, z, y = 0) => { add(x, z, 1.9, 1.3, 1.15, "#d9b452", { y, skin: "straw" }); COVER.push({ x, z, y }); };
+  const field = (x, z, w, d, soil, crop, h) => { flat(x, z, w, d, soil); for (let k = -d / 2 + 1.5; k < d / 2 - 0.5; k += 3) prop("crop", x, z + k, { w: w - 2, h: h * 1.25, color: crop }); };
   /** Fixed pattern of things over an area, clear of whatever already stands there. */
   let s = 4711; const next = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const scatter = (x0, z0, x1, z1, n, gap, make) => {
@@ -45,8 +45,8 @@ export function country({ C, B, FLATS, add, house, look, room, lamp, stairs, roc
   add(-201, 14, 13, 3.4, 0.25, C.crate, { y: 3.35, plain: true }); stairs(-189.6, 14.7, -1, 0, 9, { width: 1.8 }); // hayloft
   for (const [x, z, y] of [[-205, 2, 0], [-203, 2, 0], [-204, 2, 1.15], [-205.5, 14, 3.6], [-180, -8, 0], [-184, -28, 0], [-204, -24, 0], [-206, -22, 0], [-168, 8, 0], [-212, 26, 0]]) bale(x, z, y);
   lamp(-198, 8, 6.7, true);
-  add(-181, 18, 5, 5, 12, "#c9c3b5"); look(-181, 18, 5.6, 5.6, 0.8, C.roof, { y: 12 });
-  add(-170, 26, 2.2, 2.2, 10, C.white); look(-170, 27.3, 10, 0.2, 0.7, C.dark, { y: 8.6 }); look(-170, 27.3, 0.7, 0.2, 10, C.dark, { y: 4 }); // windmill
+  add(-181, 18, 5, 5, 12, "#c9c3b5", { unseen: true }); prop("silo", -181, 18, { r: 2.7, h: 12 });
+  add(-170, 26, 2.2, 2.2, 10, C.white, { unseen: true }); prop("pump", -170, 26, { h: 11, r: 3.2 });
   field(-190, -74, 54, 30, "#8a6a42", "#7d9a45", 0.75); field(-190, -116, 54, 36, "#a8854a", "#d9b452", 0.9); field(-262, 0, 30, 44, "#8a6a42", "#6f9148", 0.6);
   house(-174, -150, 14, 11, 5, C.cream); house(-204, -152, 14, 12, 4, "#a33a2a");
   for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) tree(-210 + i * 10, 68 + j * 11, 4 + ((i + j) % 3) * 0.5); // orchard
@@ -67,11 +67,11 @@ export function country({ C, B, FLATS, add, house, look, room, lamp, stairs, roc
   house(176, -22, 13, 12, 5, C.sand); house(198, -22, 15, 13, 7, C.rust); house(188, 24, 14, 11, 4, C.clay); // the mining camp
   add(208, 14, 3, 3, 14, C.steel); look(208, 14, 5, 0.4, 0.4, C.dark, { y: 13 }); look(208, 14, 5, 5, 0.5, C.dark, { y: 4 });
   add(170, 12, 2.5, 6, 2.6, C.rust); add(174, 12, 2.5, 6, 2.6, C.steel); crate(180, 8); crate(182, 9); for (const [x, z] of [[201, 8], [202, 8.7], [172, 22]]) barrel(x, z);
-  add(190, -100, 46, 36, 3, C.rock); add(192, -100, 34, 26, 3, RED, { y: 3 }); add(194, -100, 20, 16, 3, C.rock, { y: 6 }); // the quarry, in three steps
+  add(190, -100, 46, 36, 3, C.rock, { rough: 0.35 }); add(192, -100, 34, 26, 3, RED, { y: 3, rough: 0.35 }); add(194, -100, 20, 16, 3, C.rock, { y: 6, rough: 0.35 }); // the quarry, in three steps
   stairs(161, -100, 1, 0, 10, { rise: 0.3, run: 0.6, width: 4 }); stairs(169, -104, 1, 0, 10, { rise: 0.3, run: 0.6, width: 3, y: 3 }); stairs(178, -97, 1, 0, 10, { rise: 0.3, run: 0.6, width: 3, y: 6 });
   crate(172, -92, 3); crate(205, -110, 6); crate(190, -96, 9); crate(199, -103, 9);
-  add(177, 100, 7, 62, 9, C.rock); add(188.5, 100, 7, 62, 9, RED); add(206, 82, 15, 28, 12, C.rock); add(207, 124, 17, 20, 7, RED); crate(183, 92); crate(182, 112); // a slot to wall-run along
-  for (const [x, z, w, d, h, c] of [[260, -176, 28, 58, 16, C.rock], [264, -84, 22, 66, 22, RED], [258, 26, 26, 48, 14, C.rock], [264, 118, 22, 58, 19, RED]]) { add(x, z, w, d, h, c); add(x + 2, z + 4, w * 0.6, d * 0.6, h * 0.35, C.rim, { y: h, plain: true }); }
+  add(177, 100, 7, 62, 9, C.rock, { rough: 0.45 }); add(188.5, 100, 7, 62, 9, RED, { rough: 0.45 }); add(206, 82, 15, 28, 12, C.rock, { rough: 0.6 }); add(207, 124, 17, 20, 7, RED, { rough: 0.6 }); crate(183, 92); crate(182, 112); // a slot to wall-run along
+  for (const [x, z, w, d, h, c] of [[260, -176, 28, 58, 16, C.rock], [264, -84, 22, 66, 22, RED], [258, 26, 26, 48, 14, C.rock], [264, 118, 22, 58, 19, RED]]) { add(x, z, w, d, h, c, { rough: 2.2 }); add(x + 2, z + 4, w * 0.6, d * 0.6, h * 0.35, C.rim, { y: h, plain: true, rough: 0.8 }); }
   scatter(160, -146, 222, -58, 6, 2.5, (x, z, k) => cactus(x, z, 2 + k)); scatter(160, 58, 222, 146, 6, 2.5, (x, z, k) => cactus(x, z, 2 + k)); scatter(240, -222, 280, 222, 14, 2.5, (x, z, k) => cactus(x, z, 2 + k * 1.4));
 
   // ---- South: beach, lake and airfield ----
@@ -83,7 +83,7 @@ export function country({ C, B, FLATS, add, house, look, room, lamp, stairs, roc
   flat(138, 176, 156, 22, "#6d655f"); for (let i = 0; i < 12; i++) FLATS.push({ x: 68 + i * 12.8, z: 176, w: 5, d: 0.4, color: "#ecd9a8", over: true }); // the runway
   room(80, 206, 30, 22, 9, C.steel, [["n", 0, 12, 6], ["s", 3.5, 1.6, 2.4]]); lamp(80, 206, 8.2, true); crate(69, 213); crate(70.8, 213); crate(91, 200); barrel(91, 214); barrel(92, 213.4);
   add(114, 205, 6, 6, 12, C.white); add(114, 205, 8, 8, 0.4, C.roof, { y: 12, plain: true }); look(114, 205, 6.4, 6.4, 1.2, "#3f5a63", { y: 10 }); // control tower
-  add(134, 203, 1.6, 9, 1.5, C.white, { y: 0.7, plain: true }); add(134, 202, 12, 1.8, 0.18, C.red, { y: 2.2, plain: true }); look(134, 207, 4.4, 1, 0.14, C.red, { y: 1.9 }); look(134, 207.2, 0.2, 1.2, 1.5, C.red, { y: 2 }); look(134, 198.3, 3, 0.1, 0.25, C.dark, { y: 1.3 }); for (const k of [-1, 1]) look(134 + k, 201, 0.25, 0.7, 0.7, C.dark); // a little plane
+  add(134, 203, 1.6, 9, 1.5, C.white, { ...HIDE, y: 0.7 }); prop("plane", 134, 203); add(134, 202, 12, 1.8, 0.18, C.red, { y: 2.2, plain: true }); look(134, 207, 4.4, 1, 0.14, C.red, { y: 1.9 }); look(134, 207.2, 0.16, 1.2, 1.5, C.red, { y: 1.8 }); look(134, 198, 2.6, 0.08, 0.2, C.dark, { y: 1.35 }); for (const k of [-1, 1]) look(134 + k, 201, 0.25, 0.7, 0.7, C.dark); // a little plane
   house(160, 206, 14, 12, 6, C.pink); house(182, 207, 13, 13, 8, C.cream); house(204, 205, 13, 12, 5, C.teal);
   hill(90, 262, 66, 32, 6, DUNE, BEACH_TOP); hill(196, 260, 56, 32, 5, DUNE, BEACH_TOP);
   rock(150, 262, 2.6, 7); rock(20, 262, 2, 4); rock(262, 262, 3, 9); rock(-262, 262, 3, 8); rock(-262, 160, 2.4, 6);

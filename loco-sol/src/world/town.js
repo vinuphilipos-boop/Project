@@ -7,11 +7,14 @@ export const EDGE = 284;  // the dust storm starts here
 
 const C = { wall: "#d9a066", pink: "#d98f78", teal: "#7fae9f", cream: "#ead2a0", brick: "#b96d4a", crate: "#8d6238", steel: "#4f7a86", rim: "#a8764c", roof: "#9a4f38",
   sand: "#c9b28a", clay: "#b7795c", white: "#f0e6d2", rock: "#b5794f", rust: "#a8502f", dark: "#4a3326", green: "#5f7d45", red: "#c8331f", gold: "#e0a83a" };
-const B = [], LOOKS = [], COVER = [], LAMPS = [], BARRELS = [], GLASS = [], ROOMS = [], FLATS = [];
+const B = [], LOOKS = [], COVER = [], LAMPS = [], BARRELS = [], GLASS = [], ROOMS = [], FLATS = [], PROPS = [];
 const add = (x, z, w, d, h, color, o = {}) => { const b = { x, z, w, d, h, y: 0, color, ...o }; B.push(b); return b; };
 const house = (x, z, w, d, h, color, o) => add(x, z, w, d, h, color, { house: true, ...o });
 const look = (x, z, w, d, h, color, o = {}) => LOOKS.push({ x, z, w, d, h, y: 0, color, ...o });
-const crate = (x, z, y = 0) => { add(x, z, 1.7, 1.7, 1.15, C.crate, { y }); COVER.push({ x, z, y }); };
+/** Something drawn by props.js. Its solid part, if any, is an unseen box. */
+const prop = (kind, x, z, o = {}) => PROPS.push({ kind, x, z, ...o }), HIDE = { plain: true, unseen: true };
+const wall = (kind, x, y, z, nx, nz, o) => prop(kind, x, z, { y, nx, nz, ...o });
+const crate = (x, z, y = 0) => { add(x, z, 1.7, 1.7, 1.15, C.crate, { y, skin: "crate" }); COVER.push({ x, z, y }); };
 const barrel = (x, z, y = 0) => BARRELS.push({ x, y, z });
 /** Steps climbing from x, z towards dx, dz. Shallow enough to walk up. */
 const stairs = (x, z, dx, dz, n, { rise = 0.4, run = 0.55, width = 2, y = 0, landing = 0 } = {}) => {
@@ -43,16 +46,17 @@ const stall = (x, z, color, turn = false) => {
   const w = turn ? 1.2 : 3, d = turn ? 3 : 1.2;
   add(x, z, w, d, 0.95, C.crate, { plain: true }); COVER.push({ x, z, y: 0 });
   add(x, z, w + 0.8, d + 1, 0.12, color, { y: 2.35, plain: true });
+  prop("canopy", x, z, { w: w + 0.8, d: d + 1, y: 2.49, color });
   for (const a of [-1, 1]) for (const b of [-1, 1]) look(x + a * (w / 2 + 0.3), z + b * (d / 2 + 0.4), 0.1, 0.1, 2.35, C.dark);
 };
-const cactus = (x, z, h = 2.4) => { add(x, z, 0.5, 0.5, h, C.green, { plain: true }); look(x + 0.55, z, 0.7, 0.34, 0.34, C.green, { y: h * 0.4 }); look(x + 0.75, z, 0.34, 0.34, h * 0.35, C.green, { y: h * 0.4 }); look(x - 0.5, z, 0.6, 0.32, 0.32, C.green, { y: h * 0.55 }); look(x - 0.66, z, 0.32, 0.32, h * 0.25, C.green, { y: h * 0.55 }); };
-const rock = (x, z, s, h) => { add(x, z, 4 * s, 3 * s, h, C.rock, { plain: true }); add(x + s, z - 0.6 * s, 2.4 * s, 2.6 * s, h * 1.5, C.rim, { plain: true }); };
+const cactus = (x, z, h = 2.4) => { add(x, z, 0.5, 0.5, h, C.green, HIDE); prop("cactus", x, z, { h }); };
+const rock = (x, z, s, h) => { add(x, z, 4 * s, 3 * s, h, C.rock, { plain: true, rough: 0.3 * s }); add(x + s, z - 0.6 * s, 2.4 * s, 2.6 * s, h * 1.5, C.rim, { plain: true, rough: 0.25 * s }); };
 
 // ---- Canyon walls ----------------------------------------------------------
 for (const s of [-1, 1]) {
-  add(0, s * (SIZE + 1), 2 * SIZE + 4, 2, 14, C.rim); add(s * (SIZE + 1), 0, 2, 2 * SIZE, 14, C.rim);
+  add(0, s * (SIZE + 1), 2 * SIZE + 4, 2, 14, C.rim, { unseen: true }); add(s * (SIZE + 1), 0, 2, 2 * SIZE, 14, C.rim, { unseen: true });
   [22, 15, 26, 18, 30, 21, 16, 27, 20, 25, 17, 24].forEach((h, i) => {
-    look(25 - SIZE + i * 50, s * (SIZE + 6), 50, 10, h, i % 2 ? C.rock : C.rim); look(s * (SIZE + 6), SIZE - 25 - i * 50, 10, 50, h + 2, i % 2 ? C.rim : C.rock);
+    look(25 - SIZE + i * 50, s * (SIZE + 6), 50, 10, h, i % 2 ? C.rock : C.rim, { rough: 1.8 }); look(s * (SIZE + 6), SIZE - 25 - i * 50, 10, 50, h + 2, i % 2 ? C.rim : C.rock, { rough: 1.8 });
   });
 }
 
@@ -167,7 +171,7 @@ for (const [x, z, w, d, h, c] of [
   [64, 134, 13, 9, 6, C.teal], [78, 134, 10, 9, 8, C.cream],                                                                     // behind the market
   [113, 112, 15, 13, 8, C.clay], [131, 112, 14, 13, 5, C.cream], [113, 131, 15, 14, 6, C.pink], [131, 131, 14, 15, 10, C.sand],   // south-east
   [112, 64, 13, 13, 5, C.brick], [130, 64, 14, 13, 8.5, C.teal], [121, 79, 24, 8, 6, C.cream],
-]) house(x, z, w, d, h, c);
+]) { house(x, z, w, d, h, c); if (w > 11) { const tx = x + w / 2 - 1.3, tz = z - d / 2 + 1.3; add(tx, tz, 1, 1, 1.2, C.dark, { ...HIDE, y: h }); prop("tank", tx, tz, { y: h }); } }
 
 // ---- The bank: a counter in front, and a vault behind a steel door -----------
 room(120, -115, 22, 20, 7, C.white, [["s", 0, 2.6, 3], ["w", 6.5, 1.6, 2.4]]);
@@ -198,16 +202,34 @@ add(-117.9, -28.4, 1.1, 2.4, 0.5, C.sand, { plain: true }); look(-117.9, -29.3, 
 for (const [x, z, y] of [[120, -110, 5.9], [120, -121, 5.9], [112, -70, 4], [70, 114, 4.5], [-110, -20, 5], [-115, -26, 5]]) lamp(x, z, y, true);
 
 // ---- The park, where the south-west streets meet -----------------------------
-FLATS.push({ x: -122, z: 122, w: 36, d: 36, color: "#7f9a4e" });
-for (const [x, z] of [[-136, 108], [-122, 107], [-108, 108], [-137, 122], [-107, 124], [-136, 136], [-121, 137], [-108, 136]]) { add(x, z, 0.5, 0.5, 2.2, C.dark, { plain: true }); look(x, z, 3.2, 3.2, 1.9, C.green, { y: 2 }); look(x, z, 2, 2, 1, "#6b9a48", { y: 3.9 }); }
-add(-122, 122, 6, 6, 0.6, C.white, { plain: true }); look(-122, 122, 5.2, 5.2, 0.06, "#5fb0b8", { y: 0.58 }); add(-122, 122, 1, 1, 2, C.white, { plain: true }); // fountain
+FLATS.push({ x: -122, z: 122, w: 36, d: 36, color: "#8f9659" });
+for (const [x, z] of [[-136, 108], [-122, 107], [-108, 108], [-137, 122], [-107, 124], [-136, 136], [-121, 137], [-108, 136]]) { add(x, z, 0.5, 0.5, 2.2, C.dark, HIDE); prop("tree", x, z, { h: 5 }); }
+add(-122, 122, 6, 6, 0.6, C.white, HIDE); add(-122, 122, 1, 1, 2, C.white, HIDE); prop("fountain", -122, 122); // fountain
 for (const [x, z] of [[-115, 122], [-129, 122]]) add(x, z, 0.8, 2.6, 0.5, C.crate, { plain: true });
 for (const [x, z, h] of [[-108, -47 - 9, 2.4], [-62, 97 + 8, 2.4], [58, 104, 2.6], [106, -101, 2.2], [139, 104, 2.4]]) cactus(x, z, h);
 
-country({ C, B, FLATS, add, house, look, room, lamp, stairs, rock, cactus, crate, barrel, COVER });
+country({ C, B, FLATS, prop, HIDE, add, house, look, room, lamp, stairs, rock, cactus, crate, barrel, COVER });
+
+// ---- Signs, shade and roadside things ----------------------------------------
+wall("sign", 1, 3.35, -56.72, 0, 1, { w: 7.2, h: 1.1, tile: "cantina" }); wall("sign", -56.77, 2.9, -9, 1, 0, { w: 5.2, h: 0.95, tile: "guns" }); wall("sign", 30, 3.22, -55.76, 0, 1, { w: 5.8, h: 0.9, tile: "food" }); wall("sign", -63, 3.05, 56.77, 0, -1, { w: 5.4, h: 1, tile: "clothes" });
+wall("sign", 70, 3.85, 106.77, 0, -1, { w: 9.4, h: 1.15, tile: "market" }); wall("sign", 120, 5.5, -104.38, 0, 1, { w: 6.4, h: 0.85, tile: "bank" }); wall("sign", 104.77, 3.15, -70, -1, 0, { w: 5.4, h: 1, tile: "jewels" }); wall("sign", -104.77, 3.55, -22, 1, 0, { w: 6.4, h: 1.15, tile: "sheriff" });
+wall("sign", -104.92, 4.15, 13.6, 1, 0, { w: 4.4, h: 0.8, tile: "clinic" }); wall("sign", 57.93, 5.6, -15, -1, 0, { w: 9, h: 1.5, tile: "warehouse" }); wall("sign", 80, 6.7, 194.93, 0, -1, { w: 11, h: 1.8, tile: "hangar" });
+for (const [x, y, z, nx, nz, w, color] of [[1, 3.3, -56.95, 0, 1, 7.5, C.red], [30, 2.95, -56.95, 0, 1, 9.4, C.gold], [-56.95, 2.95, -9, 1, 0, 12, "#6b6f4a"], [-63, 3.05, 56.95, 0, -1, 11.4, C.teal], [104.95, 3.1, -70, -1, 0, 10.5, "#8a4a80"], [70, 3.9, 106.95, 0, -1, 9, C.red]]) wall("awning", x, y, z, nx, nz, { w, color });
+for (const x of [15.5, 20, 24.5]) prop("flags", x, -46, { from: [x, 5.4, -57.05], to: [x, 6, -35] }); for (const x of [-66, -60]) prop("flags", x, 46, { from: [x, 5.5, 34.6], to: [x, 5.2, 57] });
+wall("card", 21, 0, -25.86, 0, 1, { w: 3, h: 4, tile: "gate" });
+const framed = (x, y, z, nx, nz, w, h) => wall("card", x + nx * 0.1, y - h * 0.24, z + nz * 0.1, nx, nz, { w: w * 2.34, h: h * 1.45, tile: "window" });
+for (const k of [-1, 1]) { framed(-56.96, 1.2, -9 + k * 4.6, 1, 0, 1.6, 1.2); framed(30 + k * 3.3, 1.2, -56.96, 0, 1, 1.6, 1.2); framed(-63 + k * 4, 1.2, 56.96, 0, -1, 1.6, 1.2); framed(104.96, 1, -70 + k * 3.7, -1, 0, 2, 1.5); }
+// The gas station: its name on the canopy and the roof, pumps, a tanker and a wind pump
+for (const s of [-1, 1]) { wall("sign", 0, 4.56, 121 + s * 6.07, 0, s, { w: 5.6, h: 0.62, tile: "gas" }); wall("sign", 0, 5.6, 121 + s * 0.14, 0, s, { w: 8.4, h: 1.6, tile: "gas" }); for (const x of [-3, 3]) wall("card", x + s * 0.47, 0.05, 121, s, 0, { w: 1.5, h: 1.65, tile: "pump" }); }
+look(0, 121, 8.5, 0.2, 1.7, C.white, { y: 5.55 }); for (const x of [-3, 3]) look(x, 121, 0.16, 0.16, 0.6, C.dark, { y: 5.05 }); for (const x of [-3, 3]) { look(x, 121, 1.1, 1.8, 0.14, C.white, { y: 1.7 }); look(x, 121, 2, 4, 0.12, C.sand); }
+look(0, 121, 18.1, 12.1, 0.16, C.white, { y: 4.72 }); wall("card", 14.9, 0.5, 121, -1, 0, { w: 3.1, h: 3.1, tile: "mural" });
+add(-22, 111, 11.6, 2.4, 3.2, C.white, HIDE); prop("tanker", -22, 111); add(30, 109, 1.6, 1.6, 8, C.dark, { ...HIDE, post: true }); prop("pump", 30, 109, { h: 8.4 });
+// Beyond the highway's outer edge: poles and wires, and boards for the drivers
+for (const s of [-1, 1]) for (const k of [-140, -117, -72, -23, 23, 72, 117, 140]) for (const turn of [false, true]) { const x = turn ? s * 158.6 : k, z = turn ? k : s * 158.6; add(x, z, 0.3, 0.3, 8.3, C.dark, { ...HIDE, post: true }); prop("pole", x, z, { turn: !turn, wire: `${turn}${s}`, at: k }); }
+for (const [x, z, turn, tile] of [[-96, 163, false, "board1"], [96, -163, false, "board0"], [163, 62, true, "board2"], [-163, -62, true, "board0"], [-33, 110.5, false, "board2"]]) { for (const k of [-2.6, 2.6]) add(turn ? x + k : x, turn ? z : z + k, 0.34, 0.34, 6.2, C.dark, { ...HIDE, post: true }); prop("billboard", x, z, { turn, tile }); }
 
 export const TOWN = {
-  flats: FLATS, // painted ground
+  props: PROPS, flats: FLATS, // painted ground
   cell: CELL, // where the jailed wait
   rooms: ROOMS, // buildings to walk into, with their doors
   boxes: B, looks: LOOKS, glass: GLASS, cover: COVER, lamps: LAMPS, barrels: BARRELS,

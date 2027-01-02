@@ -47,7 +47,7 @@ export class Day {
       g.sun.color.copy(a.sun).lerp(b.sun, t); g.sun.intensity = lerp(a.power, b.power, t);
       if (h > 5.9 && h < 20.2) { const w = Math.PI * (Math.round(h * 30) / 30 - 5.6) / 14.9; this.dir.set(Math.cos(w) * 0.8, Math.max(0.42, Math.sin(w)), 0.38).normalize(); } else this.dir.copy(MOON);
       light.uSun.value.copy(this.dir); light.uSide.value.set(this.dir.x, this.dir.z).normalize();
-      this.lamps = lerp(a.lamps, b.lamps, t); this.town.panes.emissiveIntensity = this.lamps * 0.95;
+      this.lamps = lerp(a.lamps, b.lamps, t); this.town.panes.emissiveIntensity = this.lamps * 0.95; this.town.glow.value = this.lamps * 0.7;
       this.pool.opacity = this.lamps * 0.5; this.pools.visible = this.beams.visible = this.lamps > 0.05;
       const dust = this.storm ||= g.scene.getObjectByName("storm"); dust.material.color.copy(sky).lerp(WARM, 0.15 * (1 - this.lamps * 0.85));
       const p = g.player.pos, near = TOWN.lamps.map((l) => ({ l, d: Math.hypot(l.x - p.x, l.z - p.z) + Math.abs(l.floor - p.y) * 2 })).filter((o) => o.d < 30).sort((x, y) => x.d - y.d);

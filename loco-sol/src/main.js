@@ -524,7 +524,8 @@ class Game {
     scene.active ? scene.camera() : this.cam.update(real);
 
     for (const b of [this.people, this.glow, this.wheels, this.folk, this.fleet]) b.begin(this.cam.pos, this.cam.dir);
-    const eye = this.cam.pos, look = this.cam.dir, far = this.quality.now.view + 5;
+    const eye = this.cam.pos, look = this.cam.dir, far = this.quality.now.view + 5, low = this.quality.now.brush + 30;
+    for (const o of this.town.low) o.visible = Math.hypot(o.userData.x - eye.x, o.userData.z - eye.z) < low;
     // Cheap test: skip what's well behind the camera (its shadow can't matter) or lost in the haze
     const visible = (p) => { const x = p.x - eye.x, z = p.z - eye.z; return x * look.x + z * look.z > -8 && x * x + z * z < far * far; };
     for (const c of this.vehicles) if (visible(c.view)) {

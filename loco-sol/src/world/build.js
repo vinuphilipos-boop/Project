@@ -2,76 +2,72 @@ import * as THREE from "three";
 import { TOWN, SIZE } from "./town.js";
 import { streets, blocks, ROAD, RING } from "./roads.js";
 import { LAKE, landAt, wet } from "./country.js";
-import { tiltOf } from "../physics/world.js";
-import { ground as dirtShade, water } from "../render/look.js";
+import { Merger, Cards, spot } from "./merger.js";
+import { MAKERS } from "./props.js";
+import { atlas } from "./atlas.js";
+import { ground as dirtShade, water, dress } from "../render/look.js";
 
-const FACES = [
-  [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
-  [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
-  [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
-];
-const c = new THREE.Color(), q = new THREE.Quaternion(), p = new THREE.Vector3();
-
-/** Collects boxes and turns them into one mesh. */
-class Merger {
-  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
-  box(b, only = null) {
-    q.copy(tiltOf(b));
-    const half = [b.w / 2, b.h / 2, b.d / 2], mid = [b.x, b.y + b.h / 2, b.z], { pos, nor, uv, col, idx } = this;
-    for (const [n, u, v] of FACES) {
-      if (only ? n[1] !== only : n[1] < 0 && b.y < 0.05) continue; // nobody sees the underside of what stands on the ground
-      const base = pos.length / 3, size = (a) => 2 * (Math.abs(a[0]) * half[0] + Math.abs(a[1]) * half[1] + Math.abs(a[2]) * half[2]), su = size(u), sv = size(v);
-      c.set(b.color);
-      for (const [a, e] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        p.set(half[0] * (n[0] + a * u[0] + e * v[0]), half[1] * (n[1] + a * u[1] + e * v[1]), half[2] * (n[2] + a * u[2] + e * v[2])).applyQuaternion(q);
-        pos.push(p.x + mid[0], p.y + mid[1], p.z + mid[2]);
-        p.set(...n).applyQuaternion(q); nor.push(p.x, p.y, p.z); uv.push((a + 1) / 2 * su / 2, (e + 1) / 2 * sv / 2);
-        const shade = e < 0 && n[1] === 0 ? 0.8 : 1; // darker at the foot of walls
-        col.push(c.r * shade, c.g * shade, c.b * shade);
-      }
-      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-  mesh(material) {
-    const g = new THREE.BufferGeometry();
-    for (const [k, a, n] of [["position", this.pos, 3], ["normal", this.nor, 3], ["uv", this.uv, 2], ["color", this.col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
-    g.setIndex(this.idx);
-    const m = new THREE.Mesh(g, material); m.matrixAutoUpdate = false; return m;
-  }
-}
+const c = new THREE.Color();
 
 /** The whole town: solid boxes for the physics engine, and meshes split by area so that what's out of view isn't drawn. */
 export function buildTown(scene, physics) {
-  const walls = new Map(), glass = new Map(), B = TOWN.boxes, GLASS = [...TOWN.glass], ALWAYS = [];
-  const into = (map, b, size) => { const k = `${Math.floor(b.x / size)},${Math.floor(b.z / size)}`; if (!map.has(k)) map.set(k, new Merger()); return map.get(k); };
-  const block = (b) => into(walls, b, 90).box(b);
+  const sheet = atlas(), walls = new Map(), glass = new Map(), flatwork = new Map(), brush = new Map(), B = TOWN.boxes, GLASS = [...TOWN.glass], ALWAYS = [];
+  const into = (map, b, size) => { const k = `${Math.floor(b.x / size)},${Math.floor(b.z / size)}`; if (!map.has(k)) map.set(k, map === flatwork || map === brush ? new Cards() : new Merger()); return map.get(k); };
+  const cards = (b) => into(flatwork, b, 134), make = (kind, o) => MAKERS[kind](o, into(walls, o, 90), cards(o));
+  const block = (b) => {
+    const m = into(walls, b, 90); if (b.skin) cards(b).wrap(b, b.skin, b.color); else if (b.rough) m.rock(b, b.rough, Math.max(1.5, b.h / 3.4, b.w / 9, b.d / 9)); else m.box(b);
+    if (b.h === 2.6 && Math.max(b.w, b.d) === 6) cards(b).wrap(b, "steel", b.color); // shipping containers
+  };
   for (const b of B) { physics.box(b); if (!b.unseen) block(b); }
   for (const b of TOWN.looks) block(b);
+  for (const o of TOWN.props) make(o.kind, o);
   physics.box({ x: 0, z: 0, y: -1, w: 2 * SIZE + 4, d: 2 * SIZE + 4, h: 1, plain: true });
   const across = 2 * SIZE + 20;
   for (const [x, z, w, d] of [[0, -SIZE - 1, across, 2], [0, SIZE + 1, across, 2], [-SIZE - 1, 0, 2, across], [SIZE + 1, 0, 2, across]]) physics.box({ x, z, w, d, y: 14, h: 40, plain: true }); // nobody leaves over the top
 
-  // Houses: roof trim, doors, windows. About two windows in three light up at night.
+  // Houses: roof trim, a painted band, doors, windows, beam ends, shades and posters. About two windows in three light up at night.
+  const open = (x, y, z) => !B.some((b) => !b.unseen && Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2 && y > b.y && y < b.y + b.h); // nothing stands right in front
   let n = 0;
   for (const b of B) if (b.house) {
-    const top = b.y + b.h;
+    const top = b.y + b.h, k = spot(b.x, b.z), pick = (list, salt) => list[Math.floor(spot(b.x, b.z, salt) * list.length)], band = pick([null, "#7d4b3a", "#3f6f73", "#8a6a3e", "#a8452f", null], 1), style = pick(["window", "shutters", "shutters", "grille"], 2), paint = pick(["#4f8a86", "#8c4a34", "#5d7a4a", "#3f6a94", "#c08a3a"], 3), y1 = b.y + 1.3;
+    if (band) block({ x: b.x, z: b.z, w: b.w + 0.07, d: b.d + 0.07, h: 0.9, y: b.y, color: band });
     for (const s of [-1, 1]) {
       block({ x: b.x, z: b.z + s * (b.d / 2), w: b.w + 0.3, d: 0.3, h: 0.22, y: top - 0.2, color: "#9a4f38" });
       block({ x: b.x + s * (b.w / 2), z: b.z, w: 0.3, d: b.d + 0.3, h: 0.22, y: top - 0.2, color: "#9a4f38" });
       const z = b.z + s * (b.d / 2 + 0.03);
-      block({ x: b.x, z, w: 1.2, d: 0.08, h: 2.1, y: b.y, color: "#5b3a2a" });
-      const pane = (x, z, w, d, y) => { const g = { x, z, w, d, h: 1, y: b.y + y, color: "#3f5a63" }; if ((n++ * 7) % 11 < 7) GLASS.push(g); else block(g); };
+      if (open(b.x, b.y + 1, z + s * 0.25)) { block({ x: b.x, z, w: 1.1, d: 0.08, h: 2.1, y: b.y, color: "#3a2720" }); cards(b).wall(b.x, b.y, z + s * 0.06, 0, s, 1.65, 2.5, "door", paint); if (spot(b.x, b.z, s) > 0.55 && open(b.x, b.y + 2.6, z + s * 0.9)) make("awning", { x: b.x, y: b.y + 3.05, z: z + s * 0.02, nx: 0, nz: s, w: 2.4, color: paint, out: 1 }); }
+      const pane = (x, z, w, d, y, nx, nz) => {
+        const lit = (n++ * 7) % 11 < 7; if (!open(x + nx * 0.25, b.y + y + 0.5, z + nz * 0.25)) return;
+        const g = { x, z, w, d, h: 1, y: b.y + y, color: "#3f5a63" }; if (lit) GLASS.push(g); else block(g);
+        cards(b).wall(x + nx * 0.07, b.y + y - 0.28, z + nz * 0.07, nx, nz, 2.52, 1.56, style, style === "shutters" ? paint : "#ffffff");
+      };
       for (const y of b.h > 5.2 ? [1.3, 3.9] : [1.3]) {
-        for (const k of [-1, 1]) pane(b.x + k * b.w * 0.3, z, 1.3, 0.08, y);
-        if (b.d > 9) for (const k of [-1, 1]) pane(b.x + s * (b.w / 2 + 0.03), b.z + k * b.d * 0.25, 0.08, 1.3, y);
+        for (const k of [-1, 1]) pane(b.x + k * b.w * 0.3, z, 1, 0.08, y, 0, s);
+        if (b.d > 9) for (const k of [-1, 1]) pane(b.x + s * (b.w / 2 + 0.03), b.z + k * b.d * 0.25, 0.08, 1, y, s, 0);
       }
+      if (k > 0.55) for (let v = -b.w / 2 + 0.8; v < b.w / 2 - 0.4; v += 1.5) block({ x: b.x + v, z: z + s * 0.1, w: 0.2, d: 0.32, h: 0.2, y: top - 0.62, color: "#5d4230" });
+      // The side walls: a poster, a painted advert or bare brick where the plaster has gone
+      const x = b.x + s * (b.w / 2 + 0.05), what = spot(b.z, b.x, s); if (!open(x + s * 0.3, y1, b.z)) continue;
+      if (what > 0.86 && b.d > 11.5) cards(b).wall(x, b.y + 0.6, b.z, s, 0, 2.7, 2.7, "mural");
+      else if (what > 0.5) cards(b).wall(x, y1 - 0.25, b.z + (what - 0.7) * 2, s, 0, 0.95, 1.42, `poster${Math.floor(what * 97) % 3}`);
+      if (spot(b.z, b.x, s + 5) > 0.45) cards(b).wall(x - s * 0.02, top - 2.1, b.z + (what - 0.5) * b.d * 0.9, s, 0, 2.1, 1.4, what > 0.4 ? "brick" : "brick2");
+    }
+  }
+  // The same for the buildings you can walk into, clear of their doors, shop windows and signs
+  for (const r of TOWN.rooms) if (r.h < 7.2) for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const len = nx ? r.d : r.w, x0 = r.x + nx * (r.w / 2 + 0.03), z0 = r.z + nz * (r.d / 2 + 0.03), count = Math.floor((len - 1) / 3.6), paint = ["#4f8a86", "#8c4a34", "#5d7a4a"][Math.floor(spot(r.x, r.z) * 3)];
+    for (let i = 0; i < count; i++) {
+      const a = (i + 0.5) * len / count - len / 2, x = x0 + (nx ? 0 : a), z = z0 + (nx ? a : 0), near = (o, d) => Math.abs(o.x - x) < (nx ? 1 : d) && Math.abs(o.z - z) < (nx ? d : 1);
+      if (r.doors.some((d) => near(d, 2.9)) || TOWN.glass.some((g) => near(g, 2.9)) || !open(x + nx * 0.4, r.y + 1.6, z + nz * 0.4)) continue;
+      if (spot(x, z) > 0.3) { block({ x, z, w: nx ? 0.08 : 1, d: nx ? 1 : 0.08, h: 1, y: r.y + 1.3, color: "#3f5a63" }); cards(r).wall(x + nx * 0.07, r.y + 1.02, z + nz * 0.07, nx, nz, 2.52, 1.56, "shutters", paint); } else cards(r).wall(x + nx * 0.03, r.y + 1.05, z + nz * 0.03, nx, nz, 0.95, 1.42, `poster${Math.floor(spot(z, x) * 3)}`);
     }
   }
   for (const l of TOWN.lamps) {
     if (l.inside) { ALWAYS.push({ x: l.x, z: l.z, w: 0.5, d: 0.5, h: 0.25, y: l.y }); continue; }
-    block({ x: l.x, z: l.z, w: 0.16, d: 0.16, h: 4.2, y: l.floor, color: "#3b3230" }); physics.box({ x: l.x, z: l.z, w: 0.16, d: 0.16, h: 4.2, y: l.floor, plain: true, post: true });
+    make("lamp", { x: l.x, z: l.z, y: l.floor }); physics.box({ x: l.x, z: l.z, w: 0.16, d: 0.16, h: 4.2, y: l.floor, plain: true, post: true });
     GLASS.push({ x: l.x, z: l.z, w: 0.42, d: 0.42, h: 0.5, y: l.y });
   }
+  wild(B, (o) => MAKERS.tuft(o, null, into(brush, o, 60)));
   for (const g of GLASS) into(glass, g, 134).box({ ...g, color: "#ffffff" });
 
   // The ground, then pavement and tarmac, then the paint. Each layer wins over the one below however far away it is.
@@ -91,6 +87,9 @@ export function buildTown(scene, physics) {
   const seen = new Set();
   for (const s of streets) for (const j of [s.a, s.b]) if (!seen.has(j)) { seen.add(j); flat(roads, j.x, j.z, ROAD, ROAD, Math.abs(j.x) === RING || Math.abs(j.z) === RING ? "#7b7b7f" : "#8b8988"); }
 
+  for (const j of seen) if (Math.abs(j.x) < 95 && Math.abs(j.z) < 95) for (const s of streets) if (s.a === j || s.b === j) { // crossings in town
+    const o = s.a === j ? s.b : s.a, dx = Math.sign(o.x - j.x), dz = Math.sign(o.z - j.z); for (let k = -4; k <= 4; k += 1.6) flat(paint, j.x + dx * 6.6 + dz * k, j.z + dz * 6.6 + dx * k, dx ? 2.2 : 0.8, dx ? 0.8 : 2.2, "#d9d2c0");
+  }
   const map = plaster(), soil = dirt(), solid = new THREE.MeshLambertMaterial({ vertexColors: true, map });
   const panes = new THREE.MeshLambertMaterial({ color: "#5d7a80", emissive: "#ffb65c", emissiveIntensity: 0 });
   const meshes = [...walls.values()].map((m) => m.mesh(solid));
@@ -98,9 +97,40 @@ export function buildTown(scene, physics) {
   layers.forEach((m, i) => { m.renderOrder = 4 - i; }); // last, so the ground behind buildings is never painted
   const inside = new Merger(); for (const g of ALWAYS) inside.box({ ...g, color: "#ffd89a" });
   const lit = [...glass.values()].map((m) => m.mesh(panes)), bulbs = inside.mesh(new THREE.MeshBasicMaterial({ color: "#ffd89a" }));
-  for (const m of [...meshes, ...layers, ...lit]) m.receiveShadow = true;
-  scene.add(...layers, ...meshes, ...lit, bulbs, lake(), storm());
-  return { meshes, panes, soil };
+  const glow = { value: 0 }, art = [...flatwork.values()].map((m) => m.mesh(cut(sheet, glow))), low = [...brush].map(([k, m]) => { const o = m.mesh(cut(sheet, glow)); [o.userData.x, o.userData.z] = k.split(",").map((v) => (+v + 0.5) * 60); return o; });
+  for (const m of [...meshes, ...layers, ...lit, ...art, ...low]) m.receiveShadow = true;
+  scene.add(...layers, ...meshes, ...art, ...low, ...lit, wires(), bulbs, lake(), storm());
+  return { meshes: [...meshes, ...art], low, panes, glow, soil };
+}
+
+let card = null;
+/** What the painted sheet is drawn with: cut out, seen from both sides, moved by the wind, and glowing at night where it's a sign. */
+function cut(map, glow) {
+  return card ||= dress(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), "cards", (s) => {
+    s.uniforms.uNight = glow;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float sway; varying float vGlow; uniform float uTime;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = max( 0.0, - sway ); float wind = max( 0.0, sway ) * ( sin( uTime * 1.7 + position.x * 0.6 + position.z * 0.4 ) + 0.5 * sin( uTime * 4.1 + position.z * 1.9 + position.y ) ); transformed.xz += vec2( wind, wind * 0.6 ); transformed.y += wind * 0.3;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGlow; uniform float uNight;")
+      .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize( vNormal );").replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vGlow * uNight;\n#include <opaque_fragment>");
+  });
+}
+/** Scrub, dry grass and agave, thicker outside town. Kept off the roads, the pavements and whatever stands there. */
+function wild(B, make) {
+  let s = 90217; const next = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const road = (x, z) => streets.some((r) => { const x0 = Math.min(r.a.x, r.b.x), x1 = Math.max(r.a.x, r.b.x), z0 = Math.min(r.a.z, r.b.z), z1 = Math.max(r.a.z, r.b.z), m = Math.abs(x) < 95 && Math.abs(z) < 95 ? 10.6 : 6.4; return x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m; });
+  for (let i = 0, tries = 0; i < 1100 && tries < 9000; tries++) {
+    const inner = tries % 3 === 0, r = inner ? 150 : SIZE - 8, x = (next() * 2 - 1) * r, z = (next() * 2 - 1) * r, k = next();
+    if (wet(x, z) || road(x, z) || B.some((b) => b.y < 0.5 && Math.abs(b.x - x) < b.w / 2 + 0.5 && Math.abs(b.z - z) < b.d / 2 + 0.5) || TOWN.flats.some((b) => !b.over && Math.abs(b.x - x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2 && b.color !== "#8f9659")) continue;
+    if (TOWN.rooms.some((b) => Math.abs(b.x - x) < b.w / 2 + 1 && Math.abs(b.z - z) < b.d / 2 + 1)) continue;
+    const green = z < -165 || x < -165 ? 1 : 0, kind = k < 0.5 ? "grass" : k < 0.88 ? "scrub" : "agave", size = 0.75 + next() * 0.7; i++;
+    make({ x, z, tile: kind, w: (kind === "scrub" ? 2 : 1.1) * size, h: (kind === "scrub" ? 1 : kind === "agave" ? 0.85 : 0.75) * size, color: kind === "agave" ? "#7f9a72" : kind === "grass" ? (green ? "#a8a658" : "#cdb06c") : green ? "#8b9a52" : "#a39a5c" });
+  }
+}
+/** The wires between the poles along the highway. */
+function wires() {
+  const pos = [], runs = {}; for (const o of TOWN.props) if (o.wire) (runs[o.wire] ||= []).push(o);
+  for (const list of Object.values(runs)) { list.sort((a, b) => a.at - b.at); for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], across = a.turn ? [0, 1] : [1, 0]; for (const [w, y] of [[-1.03, 8.13], [1.03, 8.13], [-0.76, 7.43], [0.76, 7.43]]) for (let k = 0; k < 6; k++) for (const t of [k / 6, (k + 1) / 6]) pos.push(a.x + (b.x - a.x) * t + across[0] * w, y - 4.4 * t * (1 - t), a.z + (b.z - a.z) * t + across[1] * w); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#2c2624" })); o.name = "wires"; return o;
 }
 
 /** The ground itself, coloured by where it is. */

@@ -125,9 +125,9 @@ export const T = {
   },
 
   quality: {
-    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, post: true, pixels: 2, bodies: 12, lights: 4, people: 20, cars: 32, draws: 300, tris: 500000, floor: 54 },
-    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, post: true, pixels: 1.5, bodies: 6, lights: 2, people: 11, cars: 18, draws: 150, tris: 200000, floor: 28 },
-    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, post: false, pixels: 1.25, bodies: 6, lights: 0, people: 7, cars: 11, draws: 90, tris: 100000, floor: 20 },
+    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, post: true, pixels: 2, bodies: 12, lights: 4, people: 20, cars: 32, brush: 150, draws: 300, tris: 500000, floor: 54 },
+    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, post: true, pixels: 1.5, bodies: 6, lights: 2, people: 11, cars: 18, brush: 70, draws: 150, tris: 200000, floor: 28 },
+    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, post: false, pixels: 1.25, bodies: 6, lights: 0, people: 7, cars: 9, brush: 35, draws: 90, tris: 100000, floor: 20 },
   },
 
   difficulty: {
