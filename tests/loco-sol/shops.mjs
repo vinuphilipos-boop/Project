@@ -13,10 +13,10 @@ await page.evaluate(async () => {
 let r;
 
 // ---- Shops ----
-r = await run(() => { const o = []; for (const id of ["guns", "food", "clothes"]) { fresh(); const q = place(id); at(q.door.x, 0.02, q.door.z); adv(0.2); hold("up"); adv(12, () => { face(q.till); return g.shops.near; }); free(); adv(0.1); const near = g.shops.near?.id; g.hud.update(0.1); g.input.press("use"); g.step(1 / 60); o.push([id, near, g.mode, document.querySelector(".menu h1").textContent]); } return o; });
-check("you can walk in off the street and open each shop", r.every((x) => x[0] === x[1] && x[2] === "paused") && JSON.stringify(r.map((x) => x[3])) === '["Guns","Food","Outfits"]', r);
+r = await run(() => { const o = []; for (const id of ["guns", "food", "clothes", "market"]) { fresh(); const q = place(id); at(q.door.x, 0.02, q.door.z); adv(0.2); hold("up"); adv(12, () => { face(q.till); return g.shops.near; }); free(); adv(0.1); const near = g.shops.near?.id; g.hud.update(0.1); g.input.press("use"); g.step(1 / 60); o.push([id, near, g.mode, document.querySelector(".menu h1").textContent]); } return o; });
+check("you can walk in off the street and open each shop", r.every((x) => x[0] === x[1] && x[2] === "paused") && JSON.stringify(r.map((x) => x[3])) === '["Guns","Food","Outfits","Market"]', r);
 r = await run(() => TOWN.rooms.filter((q) => TOWN.places.some((s) => s.shop && s.x === q.x && s.z === q.z)).flatMap((q) => q.doors.map((d) => [-0.6, 0, 0.6, 1.4].every((k) => nav.walkable({ x: d.x + d.nx * k, z: d.z + d.nz * k })))));
-check("both doors of each shop can be walked through", r.length === 6 && r.every(Boolean), r);
+check("both doors of each shop can be walked through", r.length === 8 && r.every(Boolean), r);
 await run(() => { fresh(); g.pocket = 70; g.combo.cash = 50; g.player.health = 30; const q = place("food"); at(q.till.x, 0.02, q.till.z); adv(0.5); g.openShop("food"); });
 await page.click('button[aria-label^="Snack"]');
 r = await run(() => [g.player.health, g.shops.cash, document.querySelector(".menu .sub").textContent, g.rewind.ready]);
@@ -49,14 +49,14 @@ check("Space skips it, though not in the first half second", r[0] && !await run(
 r = await run(() => { chase(2); adv(0.6); g.pause(); g.resume(); const a = g.scenes.active; g.toTitle(); const b = [g.scenes.active, g.root.classList.contains("scene"), g.input.muted]; cut(false); const t = chase.toString() && (() => { fresh(); cut(false); g.law.raise(2, g.player.pos, true); let s = false; adv(4, () => { s ||= g.scenes.active; }); return s; })(); return [a, ...b, t]; });
 check("it survives a pause, ends with the game, and can be turned off", JSON.stringify(r) === "[true,false,false,false,false]", r);
 
-// ---- Arriving at the marker ----
-r = await run(() => { const o = []; for (const q of [...TOWN.places, { x: -120, z: 60 }, { x: 150, z: 150 }]) { fresh(); cut(true); const d = q.door || { x: q.x, z: q.id ? -20 : q.z }, s = nav.freeSpot(d); at(s.x, s.y + 0.02, s.z); adv(0.2); g.hud.map.set({ ...d, id: q.id }); g.hud.update(0.1); adv(0.1); const on = g.scenes.active, title = document.querySelector(".caption b").textContent; let n = 0, blind = 0; while (g.scenes.active && n++ < 400) { g.advance(1 / 60); if (!g.scenes.active) break; if (n % 12) continue; draw(); if (!g.physics.fits({ x: g.cam.pos.x, y: g.cam.pos.y - 0.2, z: g.cam.pos.z }, 0.1, 0.4)) blind++; } o.push([q.id, on, title, Math.round(n / 6) / 10, blind, g.hud.map.goal === null]); } return o; });
-check("every place on the map has its own arrival, with the camera in the open", r.every((x) => x[1] && x[3] > 2.6 && x[3] < 3 && !x[4] && x[5]), r);
-check("named after the place", r[0][2] === "Cantina" && r[3][2] === "Guns" && r.at(-1)[2] === "You've arrived", r.map((x) => x[2]));
-r = await run(() => { fresh(); cut(true); g.player.teleport(152.5, 0.02, 90); const v = g.traffic.add("sedan", { x: 152.5, z: 90, yaw: 0 }); g.player.sitIn(v); hold("up"); adv(3); const fast = v.kmh; g.hud.map.set({ x: v.pos.x, z: v.pos.z - 20 }); adv(3, () => { g.hud.update(1 / 60); return g.scenes.active; }); adv(2.5); const o = [fast > 40, g.scenes.active, v.kmh < 3, v.health]; adv(1); o.push(g.scenes.active, v.kmh > 2); free(); return o; });
-check("at the wheel the car pulls up by itself, then it's yours again", JSON.stringify(r) === "[true,true,true,100,false,true]", r);
+// ---- Walking into a shop ----
+r = await run(() => { const o = []; for (const q of TOWN.places.filter((q) => q.keeper)) { fresh(); cut(true); at(q.door.x, 0.02, q.door.z); adv(1); const early = g.scenes.active; hold("up"); adv(8, () => { face(q.door.x === q.x ? { x: q.x, z: q.z } : { x: q.x, z: q.door.z }); return g.scenes.active; }); free(); const on = g.scenes.active, at0 = g.player.pos.toArray(), title = document.querySelector(".caption b").textContent; let n = 0, blind = 0, sees = 0; while (g.scenes.active && n++ < 500) { g.advance(1 / 60); if (!g.scenes.active) break; if (n % 12) continue; draw(); if (!g.physics.fits({ x: g.cam.pos.x, y: g.cam.pos.y - 0.2, z: g.cam.pos.z }, 0.1, 0.4)) blind++; } const again = (at(...at0), adv(1.5), g.scenes.active); o.push([q.id, early, on, title, Math.round(n / 6) / 10, blind, again]); } cut(false); return o; });
+check("walking into each shop, the bank, the jeweller's and the market plays its scene, once, with the camera in the open", r.length === 6 && r.every((x) => !x[1] && x[2] && Math.abs(x[4] - (["bank", "jewels"].includes(x[0]) ? 4.2 : 2.8)) < 0.15 && !x[5] && !x[6]), r);
+check("named after the place", JSON.stringify(r.map((x) => x[3])) === '["Guns","Food","Outfits","Market","Bank","Jeweller"]', r.map((x) => x[3]));
+r = await run(() => { fresh(); cut(true); const q = place("food"); g.law.raise(2, g.player.pos, true); g.scenes.told = true; at(30, 0.02, -61); adv(1); const wanted = g.scenes.active; fresh(); cut(true); at(q.door.x, 0.02, q.door.z); adv(0.1); g.hud.map.set({ ...q.door, id: "food" }); g.hud.update(0.1); adv(0.5); const o = [wanted, g.scenes.active, g.hud.map.goal, g.hud.say.textContent]; cut(false); at(30, 0.02, -61); adv(1); o.push(g.scenes.active); return o; });
+check("reaching a marker on the map plays none, nor does walking in while wanted or with them turned off", JSON.stringify(r) === `[false,false,null,"You've arrived",false]`, r);
 await run(() => { fresh(); cut(false); g.openMap(); });
-r = await page.locator(".bigmap").boundingBox(); const spot = (x, z) => page.mouse.click(r.x + r.width * (x + 200) / 400, r.y + r.height * (z + 200) / 400);
+r = await page.locator(".bigmap").boundingBox(); const spot = (x, z) => page.mouse.click(r.x + r.width * (x + 300) / 600, r.y + r.height * (z + 300) / 600);
 await spot(-63, -9); r = [await run(() => g.hud.map.goal)];
 check("marking a place on the map leads to its door", r[0].id === "guns" && r[0].x === -55, r);
 check("no errors", !errors.length, errors.join("\n"));
@@ -69,7 +69,7 @@ await ph.page.waitForTimeout(300); await ph.page.tap(".b.melee"); await ph.page.
 r = await ph.page.evaluate(() => [g.mode, document.querySelector(".menu h1")?.textContent, [...document.querySelectorAll(".goods button, .menu .first")].every((b) => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().bottom <= innerHeight)]);
 check("on a phone the Shop button opens the counter, and everything fits", JSON.stringify(r) === '["paused","Food",true]', r);
 await ph.page.tap("text=Leave"); await ph.page.waitForTimeout(300);
-await ph.page.evaluate(() => { __loco.settings.scenes = true; g.scenes.arrived({ x: 30, z: -55, id: "food" }); }); await ph.page.waitForFunction(() => g.scenes.active && g.scenes.age > 0.7, null, { timeout: 8000 });
+await ph.page.evaluate(() => { __loco.settings.scenes = true; at(30, 0.02, -61); g.manual = false; }); await ph.page.waitForFunction(() => g.scenes.active && g.scenes.age > 0.7, null, { timeout: 8000 });
 await ph.page.touchscreen.tap(370, 150); await ph.page.waitForTimeout(200);
 check("a tap skips a cutscene", await ph.page.evaluate(() => !g.scenes.active && g.mode === "play"));
 check("no errors on the phone", !ph.errors.length, ph.errors.join("\n"));

@@ -18,7 +18,7 @@ A browser-based, open-world, third-person action game. The player shoots, dives,
 | Assets | Everything made in code: models, animation, sound, music |
 | Combat | Stunts are the core; standing still gets you hurt |
 | Touch aiming | Strong auto-aim |
-| World | About 400 m square, climbable rooftops, 2-3 enterable buildings |
+| World | About 600 m square: a town with countryside around it, climbable rooftops, a dozen enterable buildings |
 | Law | 5-star wanted system, up to a helicopter |
 | Death | Rewind tokens first, then respawn and lose everything carried |
 | Economy | Cash and shops, with a safehouse stash |
@@ -170,7 +170,7 @@ Built on the physics engine's raycast vehicle controller, tuned for fun: strong 
 
 ## 7. The town of Loco Sol
 
-About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data file, not randomly generated, so missions and wall-run routes are dependable.
+About 600 x 600 m: 25 blocks of town inside a highway loop, and countryside beyond it. Hand-laid from a data file, not randomly generated, so missions and wall-run routes are dependable.
 
 | Area | Contents |
 |---|---|
@@ -178,12 +178,18 @@ About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data fil
 | Cantina row | The family cantina (enterable), bars, balconies, connected rooftops |
 | Warehouse yard | Warehouse (enterable), containers, cranes, explosives |
 | Hillside homes | Stepped alleys, stairs, the safehouse (enterable) |
-| Highway and desert edge | Fast road loop, jumps, gas station, clinic and sheriff's office |
+| Highway and outer blocks | Fast road loop, gas station, clinic, sheriff's office with a cell, bank, jeweller's, market hall, park, homes |
+| West: farmland | Fields, orchard, windmill, a barn to drive through |
+| North: pine hills | Forest, hills to climb, a village and a lookout |
+| East: red canyon | Mining camp, a three-step quarry, cliffs to wall-run between |
+| South: coast | Beach huts, airfield, and a shallow lake with a pier and an island. Wading and driving through it is slow |
+
+There are no stunt ramps (removed on request).
 
 - **Enterable buildings** share the same space as the outside world. No loading screens.
 - **Edge of the world:** canyon walls and a dust storm. Entering the storm shows a warning, then turns the player around. Police and mission targets never path into it.
 - **Day and night:** a 24-minute day. Lamps and windows use emissive materials; only a few real lights exist at once. Missions can fix the time; it returns smoothly afterwards.
-- **Short cutscenes:** about 3 s when the police first arrive in a chase (the world stands still, so nothing is lost or cleared) and when the player reaches a placed marker (the town carries on unless enemies are near; the player can't be hurt). Skippable, and can be turned off in settings.
+- **Short cutscenes:** about 3 s when the police first arrive in a chase (the world stands still, so nothing is lost or cleared) and when the player walks into a shop, the market, the bank or the jeweller's (the town carries on; the player can't be hurt). None while wanted, and none again within 20 s of leaving. Reaching a marker only shows a message. Skippable, and can be turned off in settings.
 - **Minimap:** player, objectives, shops, police, search area, and a road route to the chosen marker. A full map opens from pause, and a marker can be placed on it. When no road reaches the marker, the route ends at the nearest road.
 - **Collectibles:** 30 hidden "sun coins", mostly reached by stunts. Each pays $100, and every 10 gives an outfit. They are saved immediately and never respawn.
 - **Car radio:** 3 synthesized stations plus "off". Combat music takes over on foot and builds with the combo.
@@ -202,7 +208,20 @@ About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data fil
 
 **Escaping.** Breaking line of sight starts a search around the last known position, with a radius of 60 m at 1 star up to 160 m at 5. Staying unseen for 10 s at 1 star, up to 40 s at 5, clears all stars at once. Leaving the search area halves the remaining time. Changing outfit does not clear stars, and there is no respray shop.
 
-**Arrest.** At 1 star only, when an officer stays within 1.5 m of a player who is not moving for 2 s. Mashing the action button breaks free. Arrest costs the same as death and can be rewound.
+**Arrest.** At any level, when an officer stays within 1.5 m of a player who is not moving for 2 s. From 2 stars police shoot, but standing still for 2 s without shooting counts as giving up: they hold fire and come over. Mashing the action button breaks free. Going down while wanted also counts as being caught. Either can be rewound.
+
+**Jail.** The caught player loses cash, loot and bombs, and waits in the sheriff's cell: 10, 15, 30, 45 or 60 s for 1 to 5 stars. They can move about, but not shoot, rewind or leave. Pausing stops the clock. Then they walk out of the front door with no stars.
+
+**Robberies.** Nobody has to see these; the alarm goes off.
+
+| | Jeweller's | Bank |
+|---|---|---|
+| How | Smash six cases, by hand or with a shot | Plant a bomb ($150, gun shop, 2 at most) on the vault. It goes off after 5 s |
+| Wanted level | 3 stars at the first case | 4 stars when the vault blows |
+| Loot, sold at the market | $520 | $1,650 |
+| Open again after | 3 minutes | 5 minutes |
+
+The cooldown starts with the alarm, and nothing restocks while the player is within 30 m. The market doesn't buy from wanted players.
 
 **Helicopter.** Can be shot down, best with the rifle **[A]**; a replacement comes after 60 s. It crashes away from the player and mission characters. It cannot see indoors or under roofs.
 
@@ -234,7 +253,7 @@ About 400 x 400 m, a dozen blocks, with a desert edge. Hand-laid from a data fil
 |---|---|
 | Lost | All carried cash; all carried bought guns and their ammo; dynamite; the combo |
 | Kept | Pistols, upgrades, outfits, collectibles, mission progress, everything in the stash |
-| Free roam | Wake at the clinic (death) or sheriff's office (arrest), full health, no stars |
+| Free roam | Not wanted: wake at the clinic. Wanted, or arrested: a spell in the sheriff's cell. Full health, no stars |
 | Story mission | **The same loss applies on every failed attempt**, then retry from the last checkpoint |
 
 Because mission deaths always cost the player's gear:

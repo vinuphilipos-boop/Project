@@ -4,8 +4,9 @@ A browser-based stunt-action game: slow-mo dives, wall-runs, wall-flips and dual
 The full plan is in [SPEC.md](../SPEC.md).
 
 **Now:** stage 5 of 8. The law: crimes only count if someone sees them, five stars of police response up to a helicopter,
-a search to slip away from, and arrest. The three shops are open too, ahead of stage 6; saving comes with that stage.
-Short cutscenes play when the police arrive and when you reach your marker. They can be skipped, or turned off in Settings.
+a search to slip away from, and arrest at any level, with 10 to 60 seconds in the cell. The shops are open too, ahead of stage 6; saving comes with that stage.
+The jeweller's can be robbed, and the bank's vault blown open with a bomb from the gun shop. Sell the loot at the market.
+Short cutscenes play when the police arrive and when you walk into a shop. They can be skipped, or turned off in Settings.
 
 ## Play it
 
@@ -51,6 +52,7 @@ allows, then shows whether the device meets its target in the spec, with numbers
 - No build step. Three.js 0.188.0 (MIT) and Rapier 0.21.0 (Apache-2.0) are in `vendor/`, unmodified.
 - The town is a hand-written list in `src/world/town.js`; the streets are in `src/world/roads.js`. `town.mjs` below checks that nothing stands in a road and that everything can still be reached.
 - The police are in `src/ai/law.js` (crimes, stars, who gets sent) and `src/ai/police.js` (officers, cars, helicopter). Their numbers are under `law` in `tuning.js`.
+- Robberies are in `src/world/heists.js`, the land outside town in `src/world/country.js`.
 - Shops are in `src/world/shops.js`, cutscenes in `src/ui/scene.js`. Prices and timings are under `shops` and `scenes` in `tuning.js`.
 - Light through the day is the table at the top of `src/world/day.js`.
 
@@ -66,6 +68,7 @@ node tests/loco-sol/streets.mjs
 node tests/loco-sol/town.mjs
 node tests/loco-sol/law.mjs
 node tests/loco-sol/shops.mjs
+node tests/loco-sol/heists.mjs   # robberies, the market and jail
 node tests/loco-sol/rewind.mjs
 node tests/loco-sol/platform.mjs
 node tests/loco-sol/soak.mjs 1 15 waves   # random play: seed, game minutes, waves, drive or law

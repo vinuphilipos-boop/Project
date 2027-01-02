@@ -55,18 +55,27 @@ export const T = {
   law: {
     // one line per star, from none to five: officers on foot, cars, and what else comes
     levels: [{ foot: 2, cars: 0 }, { foot: 3, cars: 0 }, { foot: 4, cars: 1 }, { foot: 4, cars: 2, block: true }, { foot: 4, cars: 2, block: true, squad: true }, { foot: 5, cars: 2, block: true, squad: true, heli: true }],
+    jail: [10, 15, 30, 45, 60], // seconds in the cell, by stars
     radius: [60, 85, 110, 135, 160], time: [10, 17, 25, 32, 40], // the search, by stars
     // range: how close a bystander must be to notice
     crimes: { theft: { stars: 1, range: 12 }, carjack: { stars: 1, range: 28 }, assault: { stars: 1, range: 24 }, civilian: { stars: 2, range: 28 }, blast: { stars: 2, range: 40 }, cop: { stars: 3, range: 32 }, gang: { stars: 1, range: 0, policeOnly: true } },
     more: 3, // officers down for each star after the third
     witness: { time: 5, most: 3 },
     sight: 48, calmSight: 32, arc: 1.75, hear: 45, brawl: 24, walk: 1.5, run: 5.4, every: 2.5, board: 22,
-    arrest: { reach: 1.5, grab: 0.6, time: 2, mash: 5, stun: 1.8, free: 3 },
+    arrest: { reach: 1.5, grab: 0.6, time: 2, mash: 5, stun: 1.8, free: 3, give: 2, near: 14 },
     block: { near: 80, far: 150, wait: 22, gap: 3.8 },
     carGun: { damage: 6, accuracy: 0.5, windup: 0.6, shotGap: 0.25, burst: [2, 4], rest: [1.6, 3] },
     heli: { health: 300, height: 25, circle: 17, speed: 30, light: 9, back: 60, gun: { damage: 6, accuracy: 0.5, windup: 0.8, shotGap: 0.14, burst: [4, 7], rest: [2, 3.4] } },
   },
+  heists: {
+    stars: { jewels: 3, bank: 4 }, rest: { jewels: 180, bank: 300 }, // wanted level, and seconds until it can be robbed again
+    reach: 1.5, pick: 1.6, fuse: 5, bell: 15,
+    loot: { ring: 60, watch: 80, necklace: 120, cash: 200, gold: 350 }, // what the market pays
+    cases: ["necklace", "ring", "watch", "necklace", "watch", "ring"], piles: ["gold", "cash", "cash", "gold", "cash", "gold"],
+  },
+  water: { slow: 0.5, drag: 1.1 }, // wading, and driving through the lake
   shops: {
+    bomb: { price: 150, carry: 2 },
     start: 100, // cash in hand when exploring, until missions pay
     reach: 1.9,
     shells: [{ key: "shells", n: 6, price: 30 }, { key: "box", n: 18, price: 80 }],
@@ -79,11 +88,11 @@ export const T = {
       star: { price: 800, look: { shirt: "#2fa396", trim: "#ffc247", trousers: "#f0e6d2", hat: "#f0e6d2", boots: "#c8331f" } },
     },
   },
-  scenes: { police: [1.7, 1.3], arrival: 2.8, delay: 0.8, patience: 6, hold: 0.5, carRange: 60, footRange: 40, carWait: 7 }, // seconds and metres
+  scenes: { police: [1.7, 1.3], shop: [1.2, 1.6], rob: 1.4, again: 20, delay: 0.8, hold: 0.5, carRange: 60, footRange: 40, carWait: 7 }, // seconds and metres
   bodies: { life: 30 },
   day: { length: 1440, start: 10, waves: 16, perf: 19.9 }, // a day lasts 1440 s; the rest are hours on the clock
   barrel: { back: 120 }, // seconds until a used one is replaced, out of sight
-  storm: { turn: 193, out: 178 }, // how far out the dust turns you round, and where it puts you
+  storm: { turn: 293, out: 278 }, // how far out the dust turns you round, and where it puts you
   drops: { life: 60, magnet: 1.6, cash: [5, 15], shells: 4 },
   waves: { first: 3, add: 1, max: 8, rest: 3, heal: 40, minSpawn: 14 }, // arena only
 

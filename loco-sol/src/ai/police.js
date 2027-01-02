@@ -5,6 +5,7 @@ import { rnd, range, pick } from "../core/random.js";
 import { ENEMY } from "../physics/world.js";
 import { route, nearestRoad, pavements } from "../world/roads.js";
 import { Figure } from "../world/figure.js";
+import { SIZE } from "../world/town.js";
 import { freeSpot } from "./nav.js";
 import { Thug } from "./thug.js";
 import { shootAt, Burst } from "./shoot.js";
@@ -24,9 +25,9 @@ export class Cop extends Thug {
   }
   get hostile() { return this.g.law.stars > 0; }
   get atPlayer() { return this.foe === this.g.player; }
-  get armed() { return !this.atPlayer || this.g.law.stars > 1; }
+  get armed() { return !this.atPlayer || this.g.law.stars > 1 && !this.g.law.giving; }
   get engaged() { return !this.atPlayer || this.hostile; }
-  get pace() { return !this.engaged ? L.walk : this.g.law.stars === 1 && this.atPlayer ? L.run : this.k.speed; }
+  get pace() { return !this.engaged ? L.walk : (this.g.law.stars === 1 || this.g.law.giving) && this.atPlayer ? L.run : this.k.speed; }
 
   /** The player, unless a gang member is closer. */
   choose() {
@@ -71,7 +72,7 @@ export class Cop extends Thug {
       if (inside(room, this.pos, 0) || Math.hypot(d.x + d.nx * 1.2 - this.pos.x, d.z + d.nz * 1.2 - this.pos.z) < 1.1) { this.through = true; this.repath = 0; }
       else return this.follow({ x: d.x + d.nx * 1.2, z: d.z + d.nz * 1.2 }, room);
     }
-    if (law.stars === 1) {
+    if (law.stars === 1 || law.giving) {
       this.duck(false);
       if (dist < 3.5 && this.spots && Math.abs(p.pos.y - this.pos.y) < 0.9) return dist > 0.95 ? { x: dx, z: dz } : null;
       return this.follow(p.pos);
@@ -217,7 +218,7 @@ export class Helicopter {
     this.health -= damage; if (this.health > 0) return false;
     const g = this.g, p = g.player.pos, x = this.pos.x - p.x, z = this.pos.z - p.z, l = Math.hypot(x, z) || 1;
     // Comes down away from the player, and inside the map
-    this.state = "fall"; this.t = 0; this.gun.fireT = -1; const k = Math.abs(this.pos.x + x / l * 30) > 175 || Math.abs(this.pos.z + z / l * 30) > 175 ? 0.3 : 1;
+    this.state = "fall"; this.t = 0; this.gun.fireT = -1; const k = Math.abs(this.pos.x + x / l * 30) > SIZE - 25 || Math.abs(this.pos.z + z / l * 30) > SIZE - 25 ? 0.3 : 1;
     this.vel.set(x / l * 13 * k, 2, z / l * 13 * k);
     g.law.downed(this, style); return true;
   }

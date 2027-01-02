@@ -2,16 +2,17 @@ import * as THREE from "three";
 import { T } from "../data/tuning.js";
 import { S } from "../data/strings.js";
 import { settings } from "../core/settings.js";
-import { lerp } from "../core/util.js";
 import { POSES } from "../world/figure.js";
 import { TOWN } from "../world/town.js";
+import { inside } from "../ai/police.js";
 import { sound } from "../audio/sound.js";
 import { el } from "./hud.js";
 
 const C = T.scenes, a = new THREE.Vector3(), b = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const INDOORS = TOWN.places.filter((p) => p.keeper).map((q) => ({ q, room: TOWN.rooms.find((r) => r.x === q.x && r.z === q.z) }));
 const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 
-/** Short cutscenes. The police arriving stops the clock, so nothing changes while the player can't act; arriving somewhere quiet lets the town carry on. */
+/** Short cutscenes. The police arriving stops the clock, so nothing changes while the player can't act; walking into a shop lets the town carry on. */
 export class Scenes {
   constructor(game, root) {
     this.g = game; this.root = root; this.focus = new THREE.Vector3();
@@ -22,24 +23,24 @@ export class Scenes {
     this.stop();
   }
   /** Forget everything, such as when starting afresh. */
-  stop() { this.end(); this.told = false; this.wait = 0; this.goal = null; }
+  stop() { this.end(); this.told = false; this.wait = 0; this.at = null; this.due = null; this.last = {}; }
   get on() { return settings.scenes && this.g.kind === "drive"; }
   /** The world stands still. */
   get frozen() { return this.active && !this.live; }
-
-  /** The player reached their marker. */
-  arrived(goal) { if (this.on && !this.g.player.dead) { this.goal = goal; this.goalT = 0; } else this.g.hud.message(S.map.arrived); }
 
   /** Waits for a moment when a cut wouldn't spoil anything. */
   watch(dt) {
     const g = this.g, p = g.player, L = g.law;
     if (!L.stars) { this.told = false; this.wait = 0; }
+    const here = !p.car && !p.dead && INDOORS.find((o) => inside(o.room, p.pos, -0.8))?.q || null;
+    if (here !== this.at) { // just walked in, and not in and out a moment ago
+      if (this.at) this.last[this.at.id] = g.clock;
+      this.at = here; this.due = here && !(g.clock - this.last[here.id] < C.again) && !(here.rob && g.heists.robbed(here.id)) ? here : null;
+    }
     if (this.active || !this.on || p.dead) return;
     const calm = !g.slow.active && (p.car ? p.car.down > 1 : p.state === "move" && p.grounded);
-    if (this.goal) {
-      if (calm) { const q = this.goal; this.goal = null; return this.arrival(q); }
-      if ((this.goalT += dt) > C.patience) { this.goal = null; g.hud.message(S.map.arrived); }
-    }
+    if (this.due && L.stars) this.due = null; // no time for that now
+    if (this.due && calm) { const q = this.due; this.due = null; return this.enter(q); }
     if (!L.stars || this.told) return;
     this.wait += dt;
     if (calm && this.wait > C.delay) { const who = this.police(); if (who) { this.told = true; this.chase(who); } }
@@ -70,19 +71,15 @@ export class Scenes {
     this.play({ title: S.scene.police, sub: S.law.up[g.law.stars], shots, live: false }); sound.wanted();
   }
 
-  arrival(goal) {
-    const g = this.g, q = TOWN.places.find((o) => o.id === goal.id), door = q?.door || goal, y = g.player.pos.y, out = q?.door ? Math.atan2(door.x - q.x, door.z - q.z) : g.cam.yaw;
-    const base = new THREE.Vector3(door.x, y + 1.6, door.z), look = q?.door ? new THREE.Vector3(lerp(door.x, q.x, 0.45), y + 2.6, lerp(door.z, q.z, 0.45)) : base;
-    // Swing round in front of the place, wherever there's a clear view for the whole move
-    let best = null;
-    for (const [r, h] of [[15, 7], [11, 6], [8, 5], [5, 7]]) { for (const k of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.4, -2.4, 3.1]) {
-      const at = (t, l) => new THREE.Vector3(base.x + Math.sin(out + k + t) * r * l, base.y + h * l, base.z + Math.cos(out + k + t) * r * l), from = at(-0.25, 1.25), to = at(0.25, 0.85);
-      if (g.physics.clear(base, from) && g.physics.clear(base, to) && g.physics.clear(from, to)) { best = [from, to]; break; }
-    } if (best) break; }
-    best ||= [base.clone().add(a.set(0.5, 24, 0.5)), base.clone().add(a.set(0.5, 18, 0.5))];
-    const quiet = !g.law.stars && !g.thugs.some((t) => t.hostile && !t.dead);
-    this.play({ title: q ? S.map.places[q.id] : S.map.arrived, sub: q?.shop ? (g.law.closed ? S.shop.closed : S.scene.shop) : q ? S.map.arrived : "", live: quiet, shots: [{ time: C.arrival, eye: best[0], to: best[1], look: () => look, fov: 55 }] });
-    sound.escaped();
+  /** Through the door: whoever is behind the counter sees you come in, then you see them. */
+  enter(q) {
+    const g = this.g, k = q.keeper, f = new THREE.Vector3(-Math.sin(k.yaw), 0, -Math.cos(k.yaw)), side = new THREE.Vector3(-f.z, 0, f.x), me = g.player.chest(new THREE.Vector3()).setY(1.45), them = new THREE.Vector3(k.x, 1.5, k.z);
+    const d = them.clone().sub(me).setY(0).normalize(), across = new THREE.Vector3(-d.z, 0, d.x), from = (at, along, w) => (list) => this.spot(at, list.map(([x, s, y]) => at.clone().addScaledVector(along, x).addScaledVector(w, s).setY(y)));
+    const first = from(them, f, side)([[0.3, 1.2, 2.1], [0.3, -1.2, 2.1], [1.2, 1, 2.3], [1.2, -1, 2.3], [1.5, 0, 2.5]]), second = from(me, d, across)([[-1.3, 0.9, 1.9], [-1.3, -0.9, 1.9], [-0.4, 1, 1.9], [-0.4, -1, 1.9], [0.6, 0.5, 1.9], [0.6, -0.5, 1.9]]);
+    const near = (eye, at, n) => { const to = eye.clone().lerp(at, n); to.y = eye.y; return g.physics.clear(eye, to) ? to : eye.clone(); };
+    const shots = [{ time: C.shop[0], eye: first, to: near(first, me, 0.12), look: () => me, fov: 58 }, { time: C.shop[1], eye: second, to: near(second, them, 0.25), look: () => them, fov: 46 }];
+    if (q.show) { const at = new THREE.Vector3(...q.show.look), eye = new THREE.Vector3(...q.show.eye); shots.push({ time: C.rob, eye, to: near(eye, at, 0.3), look: () => at, fov: 50 }); } // what there is to steal
+    this.play({ title: S.map.places[q.id], sub: S.scene.say[q.id], shots, live: true }); sound.door();
   }
   /** The first of these places with a clear view. */
   spot(at, list, strict = false) { return list.find((o) => this.g.physics.clear(at, o)) || (strict ? null : at.clone().addScaledVector(UP, 1.5).add(a.set(0.5, 0, 0.5))); }

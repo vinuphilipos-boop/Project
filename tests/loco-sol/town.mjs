@@ -5,12 +5,12 @@ await page.evaluate(async () => {
   const at0 = "/loco-sol/src/"; window.nav = await import(at0 + "ai/nav.js"); window.roads = await import(at0 + "world/roads.js"); window.TOWN = (await import(at0 + "world/town.js")).TOWN;
   window.fresh = () => { begin(); g.start("drive"); g.law.clear(); g.law.on = false; g.traffic.clear(); g.crowd.clear(); g.streets = false; adv(0.1); };
   // Runs through points the way a player would: sprint, and jump at edges and walls
-  window.runner = (x, y, z, points, { jumps = true, secs = 60 } = {}) => {
+  window.runner = (x, y, z, points, { jumps = true, secs = 60, near = 1.1 } = {}) => {
     const p = g.player; fresh(); at(x, y, z); let low = 99, i = 0, t = 0; const falls = [];
     hold("up", "sprint");
     adv(secs, () => {
       t += 1 / 60; const w = points[i], dx = w[0] - p.pos.x, dz = w[1] - p.pos.z, l = Math.hypot(dx, dz);
-      if (l < 1.1 && p.grounded) { if (++i >= points.length) return true; return false; }
+      if (l < near && p.grounded) { if (++i >= points.length) return true; return false; }
       g.cam.yaw = Math.atan2(-dx, -dz); low = Math.min(low, p.pos.y);
       if (jumps && p.grounded && p.state === "move") { const ux = dx / l, uz = dz / l, ph = g.physics, a = { x: p.pos.x + ux * 0.55, y: p.pos.y + 0.5, z: p.pos.z + uz * 0.55 };
         if (!ph.ray(a, { x: 0, y: -1, z: 0 }, 1.1) || ph.ray({ x: p.pos.x, y: p.pos.y + 0.6, z: p.pos.z }, { x: ux, y: 0, z: uz }, 1)) { g.input.press("jump"); } } 
@@ -30,10 +30,10 @@ check("and back again", r.reached === r.of && r.low > 3.5, r);
 const SOUTH = [[-14, -100], [-14, -82], [-14, -76], [-14, -70], [-11.2, -60], [-5.5, -59], [-4, -56], [-4, -37], [-3, -23], [-3, -16], [-3, -12], [-7, -12], [-13, -12], [-22.5, -11], [-22.5, 4], [-22.5, 11], [-21, 19], [-21, 25], [-21, 35], [-21, 58], [-21, 62]];
 r = await run((P) => runner(-14, 6.05, -108, P), SOUTH);
 check("and north to south, from the hillside over the plaza", r.reached === r.of && r.low > 3.3 && r.hp === 100, r);
-r = await run(() => { const o = []; for (const [n, a, b] of [["west to east", [-103, -40], [103, 40]], ["north to south", [3, -106], [3, 106]], ["plaza to safehouse", [0, 9.5], [27.5, -122]], ["street to cantina", [0, -50], [1, -64]], ["street to warehouse", [56, -15], [72, -20]]]) { const p = nav.findPath({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }); const q = runner(a[0], 0.02, a[1], p.map((c) => [c.x, c.z]), { jumps: false, secs: 90 }); if (q.reached !== q.of) o.push([n, q]); } return o; });
+r = await run(() => { const o = []; for (const [n, a, b] of [["west to east", [-103, -40], [103, 40]], ["north to south", [3, -106], [3, 106]], ["plaza to safehouse", [0, 9.5], [27.5, -122]], ["street to cantina", [0, -50], [1, -64]], ["street to warehouse", [56, -15], [72, -20]]]) { const p = nav.findPath({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }); const q = runner(a[0], 0.02, a[1], p.map((c) => [c.x, c.z]), { jumps: false, secs: 90, near: 0.6 }); if (q.reached !== q.of) o.push([n, q]); } return o; });
 const steps = await run(() => { const o = []; for (let x = -3.6; x <= -0.3; x += 0.3) { fresh(); at(x, 0.02, -106 - Math.abs(x % 0.7)); hold("up", "sprint"); adv(3); free(); if (g.player.pos.y < 2.9) o.push([x, g.player.pos.y]); } return o; });
 check("steps never stop you dead, wherever you start", !steps.length, steps);
-check("every area and all three interiors can be walked to, steps included", !r.length, r);
+check("every area and the first interiors can be walked to, steps included", !r.length, r);
 r = await run(() => { const o = []; for (const p of roads.pavements) { const a = {}; for (let s = 0; s < p.length; s++) { p.at(s, a); if (!nav.walkable(a)) o.push([a.x, a.z]); } } return o; });
 check("no pavement or footpath is blocked", !r.length, r.slice(0, 5));
 r = await run(() => { const o = []; for (const b of TOWN.boxes) if (b.y < 3) for (const l of roads.lanes) for (let t = 0; t <= 1; t += 0.05) { const x = l.from.x + (l.to.x - l.from.x) * t, z = l.from.z + (l.to.z - l.from.z) * t; if (Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5) o.push([x, z]); } return o; });
@@ -54,10 +54,10 @@ r = await run(() => { fresh(); g.player.teleport(-10, 3.02, -117); const bad = [
 check("townspeople use the hillside steps", !r.bad.length && r.top > 5.5 && r.n > 6, r);
 
 // ---- Edge of the world ----
-r = await run(() => { fresh(); at(100, 0.02, 180, Math.PI); hold("up", "sprint"); let warned = false, far = 0; adv(6, () => { far = Math.max(far, g.player.pos.z); warned ||= g.hud.say.textContent.startsWith("Dust storm"); return g.hud.say.textContent.startsWith("You lost"); }); const o = { warned, far, z: g.player.pos.z, yaw: g.cam.yaw, dust: g.dust }; adv(3); free(); o.later = g.player.pos.z; return o; });
-check("the dust storm warns, then turns you back", r.warned && r.far < 194 && r.z < 180 && Math.abs(r.yaw) < 0.1 && r.dust > 1 && r.later < 165, r);
-r = await run(() => { fresh(); const v = g.traffic.add("sedan", { x: 120, z: 100, yaw: Math.PI }); v.place(100, 171, Math.PI); g.player.teleport(103, 0.02, 171); g.player.sitIn(v); hold("up"); let far = 0, turned = false; adv(5, () => { far = Math.max(far, v.pos.z); return turned = Math.abs(v.yaw) < 0.3; }); const h = v.health; adv(2); free(); return { far, turned, h, z: v.pos.z, in: g.player.car === v, hp: g.player.health }; });
-check("cars too, unharmed", r.far < 196 && r.turned && r.h === 100 && r.z < 178 && r.in && r.hp === 100, r);
+r = await run(() => { fresh(); at(20, 0.02, 280, Math.PI); hold("up", "sprint"); let warned = false, far = 0; adv(6, () => { far = Math.max(far, g.player.pos.z); warned ||= g.hud.say.textContent.startsWith("Dust storm"); return g.hud.say.textContent.startsWith("You lost"); }); const o = { warned, far, z: g.player.pos.z, yaw: g.cam.yaw, dust: g.dust }; adv(3); free(); o.later = g.player.pos.z; return o; });
+check("the dust storm warns, then turns you back", r.warned && r.far < 294 && r.z < 280 && Math.abs(r.yaw) < 0.1 && r.dust > 1 && r.later < 267, r);
+r = await run(() => { fresh(); const v = g.traffic.add("sedan", { x: 120, z: 100, yaw: Math.PI }); v.place(36, 271, Math.PI); g.player.teleport(39, 0.02, 271); g.player.sitIn(v); hold("up"); let far = 0, turned = false; adv(5, () => { far = Math.max(far, v.pos.z); return turned = Math.abs(v.yaw) < 0.3; }); const h = v.health; adv(2); free(); return { far, turned, h, z: v.pos.z, in: g.player.car === v, hp: g.player.health }; });
+check("cars too, unharmed", r.far < 296 && r.turned && r.h === 100 && r.z < 278 && r.in && r.hp === 100, r);
 
 // ---- Day and night ----
 r = await run(() => { fresh(); const o = {}; const look = (h) => { g.day.hour = h; g.day.wait = 0; g.render(1 / 60); return [g.day.lamps, g.scene.background.getHex(), g.sun.intensity, g.town.panes.emissiveIntensity]; }; o.noon = look(12); o.night = look(23); g.day.hour = 23.9; adv(12); o.past = g.day.hour; g.day.fix(18); adv(5); o.held = g.day.hour; g.day.fix(null); adv(60); o.on = g.day.hour; return o; });
@@ -73,18 +73,18 @@ check("a real shot does it", r === 0, r);
 
 // ---- Map ----
 r = await run(() => { fresh(); const M = g.hud.map, ends = []; for (const p of TOWN.places) { M.set({ x: p.x, z: p.z }); const q = M.path, last = q.at(-1); let off = 0; q.forEach((a, i) => { const b = q[i + 1]; if (b && Math.abs(a.x - b.x) > 0.01 && Math.abs(a.z - b.z) > 0.01) off++; }); ends.push([p.id, off, Math.hypot(last.x - p.x, last.z - p.z)]); }
-  M.set({ x: 175, z: 175 }); const far = M.path.at(-1); M.set({ x: 10, z: 40 }); at(10, 0.02, 36); g.hud.update(0.1); return { ends, far, gone: M.goal === null, say: g.hud.say.textContent }; });
+  M.set({ x: 270, z: 200 }); const far = M.path.at(-1); M.set({ x: 10, z: 40 }); at(10, 0.02, 36); g.hud.update(0.1); return { ends, far, gone: M.goal === null, say: g.hud.say.textContent }; });
 check("the route follows streets to every place on the map", r.ends.every((e) => e[1] === 0 && e[2] < 50), r.ends);
-check("where there's no road, it ends at the nearest one", Math.abs(r.far.x) === 150 || Math.abs(r.far.z) === 150, r.far);
+check("where there's no road, it ends at the nearest one", r.far.x === 230, r.far);
 check("the marker goes when you arrive", r.gone && r.say === "You've arrived", r);
 await run(() => { fresh(); g.manual = true; g.openMap(); });
 r = await page.locator(".bigmap").boundingBox(); await page.mouse.click(r.x + r.width * 0.75, r.y + r.height * 0.25);
 r = await run(() => [g.hud.map.goal, g.mode, document.querySelector(".bigmap-screen .go.quiet").hidden]);
-check("clicking the map sets a marker", r[0] && Math.abs(r[0].x - 100) < 3 && Math.abs(r[0].z + 100) < 3 && r[1] === "paused" && !r[2], r);
+check("clicking the map sets a marker", r[0] && Math.abs(r[0].x - 150) < 3 && Math.abs(r[0].z + 150) < 3 && r[1] === "paused" && !r[2], r);
 await page.click("text=Remove marker"); check("and it can be removed", await run(() => g.hud.map.goal === null));
 
 // ---- Budget, all over town, by day and at night ----
-r = await run(() => { const o = []; for (const c of ["desktop", "mid", "budget"]) { begin(); g.quality.use(c); g.start("drive"); let d = 0, t = 0; for (const [x, z] of [[0, 9], [-46, -46], [46, 46], [1, -52], [0, -102], [150, 150], [-120, 0], [56, -15], [0, 110]]) for (const h of [12, 22]) { g.player.teleport(x, 0.02, z); g.day.hour = h; g.day.wait = 0; g.traffic.manage(true); g.crowd.manage(true); adv(0.1); for (let i = 0; i < 4; i++) { g.cam.yaw = i * 1.57; g.cam.update(1); g.render(1 / 60); const n = g.renderer.info.render; d = Math.max(d, n.calls); t = Math.max(t, n.triangles); } } o.push([c, d, t, d <= T.quality[c].draws && t <= T.quality[c].tris]); } g.quality.use("desktop"); return o; });
+r = await run(() => { const o = []; for (const c of ["desktop", "mid", "budget"]) { begin(); g.quality.use(c); g.start("drive"); let d = 0, t = 0; for (const [x, z] of [[0, 9], [-46, -46], [46, 46], [1, -52], [0, -102], [150, 150], [-120, 0], [56, -15], [0, 110], [120, -108], [-160, 0], [0, -160], [160, 0], [-30, 190], [100, 190]]) for (const h of [12, 22]) { g.player.teleport(x, 0.02, z); g.day.hour = h; g.day.wait = 0; g.traffic.manage(true); g.crowd.manage(true); adv(0.1); for (let i = 0; i < 4; i++) { g.cam.yaw = i * 1.57; g.cam.update(1); g.render(1 / 60); const n = g.renderer.info.render; d = Math.max(d, n.calls); t = Math.max(t, n.triangles); } } o.push([c, d, t, d <= T.quality[c].draws && t <= T.quality[c].tris]); } g.quality.use("desktop"); return o; });
 check("drawing stays within every device's budget everywhere", r.every((x) => x[3]), r); console.log("     most used:", JSON.stringify(r.map((x) => x.slice(0, 3))));
 check("no errors", !errors.length, errors.join("\n"));
 await close(); finish();

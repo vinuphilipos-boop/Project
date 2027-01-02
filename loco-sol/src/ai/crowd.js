@@ -81,7 +81,7 @@ export class Crowd {
         if (!c.loop) this.join(c);
         c.s += c.dir * K.walk * c.pace * dt;
         c.loop.at(c.s, a);
-        const x = a.x + c.lane - c.pos.x, z = a.z + c.lane - c.pos.z, l = Math.hypot(x, z), k = Math.min(l, K.walk * 1.5 * dt) / (l || 1);
+        const lane = c.lane * (c.loop.hilly ? 0.5 : 1), x = a.x + lane - c.pos.x, z = a.z + lane - c.pos.z, l = Math.hypot(x, z), k = Math.min(l, K.walk * 1.5 * dt) / (l || 1);
         c.pos.x += x * k; c.pos.z += z * k;
         if (c.loop.hilly || c.pos.y > 0.05) { const h = floorAt(c.pos.x, c.pos.z) + 0.02; if (h < c.pos.y + 1) c.pos.y += clamp(h - c.pos.y, -6 * dt, 3 * dt); }
         if (l > 0.02) c.yaw = yawOf(x, z);
@@ -118,8 +118,9 @@ export class Crowd {
     const g = this.g, want = g.streets ? g.quality.now.civilians : 0, p = g.player.pos;
     this.list = this.list.filter((c) => { const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); return c.tell > 0 || !((d > K.near + 15 || c.extra && !g.streets && d > 50) && !g.inView(c.pos.x, c.pos.z)); });
     for (let i = this.list.length - 1; i >= 0 && this.list.length > want && g.streets; i--) if (!(this.list[i].tell > 0) && !g.inView(this.list[i].pos.x, this.list[i].pos.z)) this.list.splice(i, 1);
+    const close = pavements.filter((l) => l.gap(p) < K.near); if (!close.length) return;
     for (let n = this.list.length, tries = 0; n < want && tries < 160; tries++) {
-      const l = pick(pavements), s = rnd() * l.length; l.at(s, a);
+      const l = pick(close), s = rnd() * l.length; l.at(s, a);
       const d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d > K.near || d < 8 || !first && (d < 20 || g.inView(a.x, a.z))) continue;
       a.y = l.hilly ? floorAt(a.x, a.z) : 0;

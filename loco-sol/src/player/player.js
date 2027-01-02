@@ -4,6 +4,7 @@ import { clamp, damp, lerp, wrapAngle, yawOf } from "../core/util.js";
 import { PLAYER, STATIC, VEHICLE, POST } from "../physics/world.js";
 import { Figure, POSES } from "../world/figure.js";
 import { TOWN } from "../world/town.js";
+import { wet, LAKE } from "../world/country.js";
 import { settings } from "../core/settings.js";
 
 const P = T.player;
@@ -198,7 +199,7 @@ export class Player {
   move(dt, w, I) {
     if (this.low) this.setLow(false); // still under something: keep trying
     const sprint = I.sprint() && w.l > 0.5 && !this.low && !I.is("focus");
-    const top = this.low ? P.lowSpeed : I.is("focus") ? P.focusSpeed : sprint ? P.sprint : P.run;
+    const top = (this.low ? P.lowSpeed : I.is("focus") ? P.focusSpeed : sprint ? P.sprint : P.run) * (this.pos.y < 0.3 ? 1 - T.water.slow * wet(this.pos.x, this.pos.z) / LAKE.depth : 1);
     const punching = this.punchT < 0.22 && this.grounded;
     if (punching) { this.vel.x *= 0.8; this.vel.z *= 0.8; } else this.steer(dt, w, top);
 

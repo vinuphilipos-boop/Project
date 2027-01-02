@@ -1,10 +1,11 @@
 import { TOWN, SIZE, EDGE } from "../world/town.js";
 import { streets, blocks, route, ROAD } from "../world/roads.js";
+import { landAt, LAKE } from "../world/country.js";
 import { S } from "../data/strings.js";
 import { view } from "../core/util.js";
 import { el } from "./hud.js";
 
-const SCALE = 3; // picture points per metre
+const SCALE = 2.4; // picture points per metre
 const COLORS = { player: "#fff", goal: "#ffc247", enemy: "#ff5a36", shop: "#8ff3e6", home: "#ffc247", police: "#4aa3ff", place: "#ffe9bf" };
 let sheet = null, small = null;
 
@@ -13,8 +14,10 @@ function town() {
   if (sheet) return sheet;
   sheet = document.createElement("canvas"); sheet.width = sheet.height = SIZE * 2 * SCALE;
   const c = sheet.getContext("2d"); c.scale(SCALE, SCALE); c.translate(SIZE, SIZE);
-  c.fillStyle = "#8a5a3c"; c.fillRect(-SIZE, -SIZE, 2 * SIZE, 2 * SIZE); c.fillStyle = "#b98a58"; c.fillRect(-EDGE, -EDGE, 2 * EDGE, 2 * EDGE);
+  c.fillStyle = "#8a5a3c"; c.fillRect(-SIZE, -SIZE, 2 * SIZE, 2 * SIZE); for (let z = -EDGE; z < EDGE; z += 8) for (let x = -EDGE; x < EDGE; x += 8) { c.fillStyle = `rgb(${landAt(x + 4, z + 4).map((v) => Math.round(v * 0.82)).join(",")})`; c.fillRect(x, z, 8.3, 8.3); }
+  c.fillStyle = "#3f97a3"; c.beginPath(); c.ellipse(LAKE.x, LAKE.z, LAKE.rx, LAKE.rz, 0, 0, 7); c.fill();
   c.fillStyle = "#c79a66"; for (const [x0, z0, x1, z1] of blocks) c.fillRect(x0, z0, x1 - x0, z1 - z0);
+  for (const b of TOWN.flats) { c.fillStyle = b.color; c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
   for (const s of streets) { c.strokeStyle = s.fast ? "#4a3a36" : "#5d4a42"; c.lineWidth = ROAD; c.lineCap = "square"; c.beginPath(); c.moveTo(s.a.x, s.a.z); c.lineTo(s.b.x, s.b.z); c.stroke(); }
   for (const b of [...TOWN.boxes].sort((a, b) => a.y + a.h - b.y - b.h)) {
     if (Math.abs(b.x) > SIZE || Math.abs(b.z) > SIZE || b.w * b.d < 2) continue;
@@ -69,7 +72,7 @@ export class MiniMap {
   update(real) {
     const g = this.g, p = g.player, goal = this.goal;
     if (goal) {
-      if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 9) { this.set(null); g.scenes.arrived(goal); }
+      if (Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z) < 9) { this.set(null); g.hud.message(S.map.arrived); }
       else if ((this.routeT -= real) <= 0) { this.routeT = 1; this.find(); }
     }
     if ((this.wait -= real) > 0) return;

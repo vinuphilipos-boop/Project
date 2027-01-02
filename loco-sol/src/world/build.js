@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { TOWN, SIZE } from "./town.js";
 import { streets, blocks, ROAD, RING } from "./roads.js";
+import { LAKE, landAt, wet } from "./country.js";
 import { tiltOf } from "../physics/world.js";
 
 const FACES = [
@@ -43,10 +44,11 @@ export function buildTown(scene, physics) {
   const walls = new Map(), glass = new Map(), B = TOWN.boxes, GLASS = [...TOWN.glass], ALWAYS = [];
   const into = (map, b, size) => { const k = `${Math.floor(b.x / size)},${Math.floor(b.z / size)}`; if (!map.has(k)) map.set(k, new Merger()); return map.get(k); };
   const block = (b) => into(walls, b, 90).box(b);
-  for (const b of B) { physics.box(b); block(b); }
+  for (const b of B) { physics.box(b); if (!b.unseen) block(b); }
   for (const b of TOWN.looks) block(b);
   physics.box({ x: 0, z: 0, y: -1, w: 2 * SIZE + 4, d: 2 * SIZE + 4, h: 1, plain: true });
-  for (const [x, z, w, d] of [[0, -SIZE - 1, 420, 2], [0, SIZE + 1, 420, 2], [-SIZE - 1, 0, 2, 420], [SIZE + 1, 0, 2, 420]]) physics.box({ x, z, w, d, y: 14, h: 40, plain: true }); // nobody leaves over the top
+  const across = 2 * SIZE + 20;
+  for (const [x, z, w, d] of [[0, -SIZE - 1, across, 2], [0, SIZE + 1, across, 2], [-SIZE - 1, 0, 2, across], [SIZE + 1, 0, 2, across]]) physics.box({ x, z, w, d, y: 14, h: 40, plain: true }); // nobody leaves over the top
 
   // Houses: roof trim, doors, windows. About two windows in three light up at night.
   let n = 0;
@@ -72,9 +74,9 @@ export function buildTown(scene, physics) {
   for (const g of GLASS) into(glass, g, 134).box({ ...g, color: "#ffffff" });
 
   // The ground, then pavement and tarmac, then the paint. Each layer wins over the one below however far away it is.
-  const ground = new Merger(), roads = new Merger(), paint = new Merger();
+  const ground = land(), patches = new Merger(), roads = new Merger(), paint = new Merger();
   const flat = (m, x, z, w, d, color) => m.box({ x, z, w, d, h: 0, y: 0, color }, 1);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) flat(ground, (i - 1.5) * 103, (j - 1.5) * 103, 103, 103, "#dfb878");
+  for (const b of TOWN.flats) flat(b.over ? paint : patches, b.x, b.z, b.w, b.d, b.color);
   for (const [x0, z0, x1, z1] of blocks) { // a kerb-side strip all the way round
     const w = x1 - x0 - 10, d = z1 - z0 - 10, x = (x0 + x1) / 2, z = (z0 + z1) / 2;
     for (const s of [-1, 1]) { flat(roads, x, z + s * (d / 2 - 2.6), w, 5.2, "#c9a06c"); flat(roads, x + s * (w / 2 - 2.6), z, 5.2, d - 10.4, "#c9a06c"); }
@@ -91,13 +93,31 @@ export function buildTown(scene, physics) {
   const map = plaster(), solid = new THREE.MeshLambertMaterial({ vertexColors: true, map });
   const panes = new THREE.MeshLambertMaterial({ color: "#5d7a80", emissive: "#ffb65c", emissiveIntensity: 0 });
   const meshes = [...walls.values()].map((m) => m.mesh(solid));
-  const layers = [ground, roads, paint].map((m, i) => m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map, polygonOffset: true, polygonOffsetFactor: 3 - i, polygonOffsetUnits: (3 - i) * 4 })));
-  layers.forEach((m, i) => { m.renderOrder = 3 - i; }); // last, so the ground behind buildings is never painted
+  const layers = [ground, patches, roads, paint].map((m, i) => m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, map, polygonOffset: true, polygonOffsetFactor: 4 - i, polygonOffsetUnits: (4 - i) * 4 })));
+  layers.forEach((m, i) => { m.renderOrder = 4 - i; }); // last, so the ground behind buildings is never painted
   const inside = new Merger(); for (const g of ALWAYS) inside.box({ ...g, color: "#ffd89a" });
   const lit = [...glass.values()].map((m) => m.mesh(panes)), bulbs = inside.mesh(new THREE.MeshBasicMaterial({ color: "#ffd89a" }));
   for (const m of [...meshes, ...layers, ...lit]) m.receiveShadow = true;
-  scene.add(...layers, ...meshes, ...lit, bulbs, storm());
+  scene.add(...layers, ...meshes, ...lit, bulbs, lake(), storm());
   return { meshes, panes };
+}
+
+/** The ground itself, coloured by where it is. */
+function land() {
+  const m = new Merger(), n = 40, k = 2 * (SIZE + 6) / n, at = (i) => i * k - SIZE - 6;
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { c.setStyle(`rgb(${landAt(at(i), at(j)).map(Math.round).join(",")})`); m.pos.push(at(i), 0, at(j)); m.nor.push(0, 1, 0); m.uv.push(at(i) / 2, -at(j) / 2); m.col.push(c.r, c.g, c.b); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; m.idx.push(a, a + n + 1, a + n + 2, a, a + n + 2, a + 1); }
+  return m;
+}
+/** Water, rising gently from the shore to its full depth. */
+function lake() {
+  const m = new Merger(), rings = 8, n = 48;
+  for (let r = 0; r <= rings; r++) for (let i = 0; i <= n; i++) {
+    const k = r / rings, t = i / n * Math.PI * 2, x = LAKE.x + Math.cos(t) * LAKE.rx * k, z = LAKE.z + Math.sin(t) * LAKE.rz * k; c.set("#3f97a3").lerp(new THREE.Color("#9fd0c4"), k ** 6);
+    m.pos.push(x, 0.03 + wet(x, z), z); m.nor.push(0, 1, 0); m.uv.push(x / 2, z / 2); m.col.push(c.r, c.g, c.b);
+  }
+  for (let r = 0; r < rings; r++) for (let i = 0; i < n; i++) { const a = r * (n + 1) + i, b = a + n + 1; m.idx.push(a, a + 1, b + 1, a, b + 1, b); }
+  const o = m.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false })); o.name = "lake"; return o;
 }
 
 /** Dust hanging in front of the canyon walls. */
@@ -106,7 +126,7 @@ function storm() {
   const g = cv.getContext("2d"), f = g.createLinearGradient(0, 64, 0, 0); f.addColorStop(0, "rgba(255,255,255,.95)"); f.addColorStop(0.45, "rgba(255,255,255,.7)"); f.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = f; g.fillRect(0, 0, 8, 64);
   const geo = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
-  for (const [r, h] of [[190, 15], [195, 24]]) for (const [x0, z0, x1, z1] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) {
+  for (const [r, h] of [[SIZE - 10, 15], [SIZE - 5, 24]]) for (const [x0, z0, x1, z1] of [[-r, -r, r, -r], [r, -r, r, r], [r, r, -r, r], [-r, r, -r, -r]]) {
     const b = pos.length / 3; pos.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0); uv.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);

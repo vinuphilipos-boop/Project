@@ -31,7 +31,7 @@ export class Weapons {
     else if (this.put) { this.current = this.put; this.put = null; }
   }
   select(name) {
-    if (this.put) return;
+    if (this.put || this.g.jail > 0) return;
     if (!ORDER.includes(name) || name === this.current) return;
     this.current = name; this.reloading = 0; this.wait = Math.max(this.wait, 0.2);
     this.g.on.weapon();
@@ -68,7 +68,7 @@ export class Weapons {
     }
     if (I.take("reload")) this.reload();
     const fire = I.take("fire") || I.is("fire");
-    if (!fire || p.dead || g.shops.near && !g.law.stars) return; // no guns out at the counter
+    if (!fire || p.dead || g.jail > 0 || g.shops.near && !g.law.stars) return; // no guns out at the counter
     if (this.current === "fists") { if (p.state === "move" && !p.low) p.startMelee(); return; }
     if (!p.canShoot || this.wait > 0 || this.reloading > 0) return;
     if (!this.mag[this.current]) {
@@ -94,6 +94,7 @@ export class Weapons {
         dir.x += (rnd() - 0.5) * 2 * w.spread; dir.y += (rnd() - 0.5) * 2 * w.spread; dir.z += (rnd() - 0.5) * 2 * w.spread;
         dir.normalize();
         const hit = g.physics.ray(from, dir, w.range, STATIC | ENEMY | VEHICLE, car);
+        g.heists.struck(from, dir, hit ? hit.t : w.range);
         const bystander = g.crowd.struck(from, dir, hit ? hit.t : w.range);
         if (bystander) { g.crowd.down(bystander, dir, w.knock, true); continue; }
         if (i % 2 === 0) g.on.tracer(h, hit ? hit.point : b.copy(from).addScaledVector(dir, w.range));

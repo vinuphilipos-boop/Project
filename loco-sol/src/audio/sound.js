@@ -79,6 +79,9 @@ class Sound {
   }
   wanted() { for (const [i, f] of [330, 440, 330].entries()) this.tone(0.22, f, f * 1.04, 0.2, { type: "sawtooth", at: i * 0.14, pitch: 1 }); }
   escaped() { for (const [i, f] of [392, 523, 659].entries()) this.tone(0.3, f, f, 0.14, { type: "triangle", at: i * 0.1, pitch: 1 }); }
+  beep(soon) { this.tone(0.07, soon ? 1500 : 1000, soon ? 1500 : 1000, 0.22, { type: "square" }); }
+  bell() { for (const at of [0, 0.09]) this.tone(0.12, 1250, 1180, 0.16, { type: "square", at }); }
+  glass() { this.hiss(0.22, 7500, 0.6); for (const [i, f] of [2600, 3400, 2100].entries()) this.tone(0.14, f, f * 0.8, 0.1, { type: "triangle", at: 0.03 + i * 0.05 }); }
   door() { this.hiss(0.07, 700, 0.4); this.tone(0.07, 130, 70, 0.3); }
   crash(n) { if (this.once("crash", 0.12)) { const g = Math.min(1, n / 14); this.hiss(0.35, 2600, 0.3 + g * 0.6); this.tone(0.25, 120, 40, 0.3 + g * 0.5, { type: "square" }); this.hiss(0.3, 5200, g * 0.3, { type: "highpass", to: 3000, at: 0.05 }); } }
   boom() { if (this.once("boom", 0.1)) { this.hiss(1.3, 1800, 1, { to: 60 }); this.tone(0.9, 90, 24, 1); this.hiss(0.25, 5000, 0.6); } }

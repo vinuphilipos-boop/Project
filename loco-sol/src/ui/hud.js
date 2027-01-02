@@ -4,6 +4,7 @@ import { S } from "../data/strings.js";
 import { T } from "../data/tuning.js";
 import { settings } from "../core/settings.js";
 import { MiniMap } from "./map.js";
+import { clock } from "../world/heists.js";
 
 export const el = (tag, cls, text, parent) => {
   const e = document.createElement(tag);
@@ -35,7 +36,8 @@ export class Hud {
     this.gun = el("div", "gun", undefined, this.root);
     this.ammo = el("div", "ammo", "", this.gun); this.gunName = el("div", "name", "", this.gun);
     this.top = el("div", "top", undefined, this.root);
-    this.wave = el("span", "wave", "", this.top); this.cash = el("span", "cash", "$0", this.top);
+    this.wave = el("span", "wave", "", this.top); this.cash = el("span", "cash", "$0", this.top); this.loot = el("span", "loot", "", this.top);
+    this.cell = el("div", "cell", "", this.root); this.cell.setAttribute("role", "status");
     this.stars = el("div", "stars", undefined, this.root); this.stars.setAttribute("role", "img"); this.star = Array.from({ length: 5 }, () => el("i", "", undefined, this.stars)); this.hunt = el("b", "", undefined, this.stars);
     this.cuff = el("div", "cuff", undefined, this.root); this.cuffText = el("span", "", "", this.cuff); this.cuffBar = el("i", "", undefined, el("div", "track", undefined, this.cuff));
     this.combo = el("div", "combo", undefined, this.root);
@@ -116,6 +118,8 @@ export class Hud {
     this.set("gun", w.current, (n) => { this.gunName.textContent = S.weapons[n]; });
     this.set("wave", g.kind === "waves" ? g.wave : 0, (n) => { this.wave.textContent = n ? S.wave(n) : ""; });
     this.set("cash", c.cash + g.pocket, (n) => { this.cash.textContent = `$${n}`; });
+    const H = g.heists; this.set("loot", [H.worth ? S.heist.carry(H.worth) : "", H.bombs ? S.heist.bombs(H.bombs) : ""].filter(Boolean).join("   "), (t) => { this.loot.textContent = t; });
+    this.set("cell", g.jail > 0 ? S.law.left(clock(g.jail)) : "", (t) => { this.cell.textContent = t; this.cell.classList.toggle("on", !!t); });
     this.set("combo", c.points, (n) => { this.combo.classList.toggle("on", n > 0); this.pts.textContent = n.toLocaleString("en"); this.mult.textContent = `x${c.mult}`; });
     if (c.points) this.timer.style.transform = `scaleX(${Math.max(0, c.time / T.combo.window).toFixed(2)})`;
     if (this.sayT > 0 && (this.sayT -= real) <= 0) this.say.classList.remove("on");
@@ -152,9 +156,9 @@ export class Hud {
 
     // One prompt at a time: what the action key would do here
     const e = p.finishable(), near = e ? null : p.nearCar();
-    const till = !e && g.shops.near;
-    this.set("near", p.state === "held" ? "free" : till ? "shop" : e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
-    const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : till ? ["E", S.shop.enter, v.set(till.keeper.x, 2.2, till.keeper.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
+    const till = !e && g.shops.near, rob = !e && H.near;
+    this.set("near", p.state === "held" ? "free" : till ? "shop" : rob ? rob.what : e ? "takedown" : near ? "enter" : "", (what) => g.touch.context(what));
+    const tip = e ? ["V", S.takedown, v.set(e.view.x, e.view.y + 2.1, e.view.z).clone()] : till ? ["E", S.shop.enter, v.set(till.keeper.x, 2.2, till.keeper.z).clone()] : rob ? ["E", rob.tip, v.set(rob.at.x, rob.at.y, rob.at.z).clone()] : near ? ["E", S.getIn, v.set(near.view.x, near.view.y + 1.6, near.view.z).clone()]
       : car?.burn > 0 ? ["E", S.getOut, car.view.clone()] : car?.canRight ? ["Space", S.flip, car.view.clone()] : null;
     if (tip && !g.input.touch && this.place(this.tip, tip[2])) this.set("tip", tip[1], () => { this.tip.replaceChildren(el("kbd", "", tip[0]), ` ${tip[1]}`); });
     else this.tip.style.display = "none";

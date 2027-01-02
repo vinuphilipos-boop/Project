@@ -3,7 +3,7 @@ import { T } from "../data/tuning.js";
 import { S } from "../data/strings.js";
 import { clamp, yawOf } from "../core/util.js";
 import { rnd, range, pick } from "../core/random.js";
-import { TOWN } from "../world/town.js";
+import { TOWN, SIZE } from "../world/town.js";
 import { lanes, nearestRoad, pavements, streets } from "../world/roads.js";
 import { freeSpot } from "./nav.js";
 import { Driver } from "../vehicles/traffic.js";
@@ -23,7 +23,7 @@ export class Law {
   }
   reset() {
     this.stars = 0; this.unseen = 99; this.left = 0; this.out = false; this.kills = 0; this.seen = false;
-    this.cuff = 0; this.mash = 0; this.safe = 0; this.heliWait = 0; this.block = null; this.blockWait = 0; this.wait = 0; this.next = 0; this.room = null; this.cap = 5; this.boarding = [];
+    this.cuff = 0; this.mash = 0; this.safe = 0; this.giving = false; this.heliWait = 0; this.block = null; this.blockWait = 0; this.wait = 0; this.next = 0; this.room = null; this.cap = 5; this.boarding = [];
     for (const u of this.units) u.car.unit = null;
     this.units = []; if (this.heli && !this.heli.gone) this.g.physics.remove(this.heli.col); this.heli = null;
     this.known.set(0, 0, 0);
@@ -129,11 +129,12 @@ export class Law {
     const r = nearestRoad(c.pos), d = new Driver(this.g, c, r.lane); d.last = { ...r }; c.driver = d; this.g.traffic.drivers.push(d);
   }
 
-  /** One star: an officer within reach of someone standing still. Mash the action button to get loose. */
+  /** An officer within reach of someone standing still. Mash the action button to get loose. From two stars they shoot, unless you stand still without shooting: then they come and take you in. */
   arrest(dt) {
     const g = this.g, p = g.player, A = L.arrest, v = p.car; this.safe = Math.max(0, this.safe - dt);
     const held = p.state === "held", near = (t) => !t.stun && !t.stagger && (v ? v.touching(t.pos, A.reach) : Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) < A.reach && Math.abs(t.pos.y - p.pos.y) < 1);
-    const cop = this.stars === 1 && !p.dead && this.safe <= 0 && (v ? v.speed < 0.6 : held || p.still > 0 && p.state === "move") && this.cops.find(near);
+    this.giving = this.stars > 1 && !v && !p.dead && this.safe <= 0 && p.still > A.give && !g.weapons.recent && g.kind !== "perf" && this.cops.some((t) => t.spots && t.pos.distanceTo(p.pos) < A.near);
+    const cop = this.stars > 0 && g.kind !== "perf" && !p.dead && this.safe <= 0 && (v ? v.speed < 0.6 : held || p.still > 0 && p.state === "move") && this.cops.find(near);
     if (!cop) { this.cuff = Math.max(0, this.cuff - dt * 2); if (held) p.set("move"); return; }
     this.cuff += dt;
     if (!v && !held && this.cuff > A.grab) { this.mash = 0; p.hold(); }
@@ -164,16 +165,16 @@ export class Law {
     const crewed = this.units.reduce((n, u) => n + (u.manned ? u.crew : 0), 0);
     let room = most - feet.length - crewed - (this.heli ? 1 : 0) - g.thugs.filter((t) => !t.cop && !t.dead).length;
     if (!this.stars) { // a few on the beat
+      const close = pavements.filter((l) => !l.hilly && l.gap(p) < 80); if (!close.length) return;
       for (let n = feet.length, tries = 0; n < Math.min(lv.foot, room + feet.length) && tries < 60; tries++) {
-        const l = pick(pavements); if (l.hilly) continue;
-        const t = rnd() * l.length; l.at(t, a); const d = away(a);
+        const l = pick(close), t = rnd() * l.length; l.at(t, a); const d = away(a);
         if (d < 18 || d > 80 || !first && g.inView(a.x, a.z)) continue;
         const c = new Cop(g, { x: a.x, y: 0, z: a.z }); c.loop = l; c.s = t; g.thugs.push(c); n++;
       }
       return;
     }
     if (g.player.dead) return;
-    if (lv.heli && !this.heli && this.heliWait <= 0 && room > 0) { const t = rnd() * 6.28; this.heli = new Helicopter(g, { x: clamp(p.x + Math.cos(t) * 90, -230, 230), z: clamp(p.z + Math.sin(t) * 90, -230, 230) }); room--; }
+    if (lv.heli && !this.heli && this.heliWait <= 0 && room > 0) { const t = rnd() * 6.28; this.heli = new Helicopter(g, { x: clamp(p.x + Math.cos(t) * 90, -SIZE - 30, SIZE + 30), z: clamp(p.z + Math.sin(t) * 90, -SIZE - 30, SIZE + 30) }); room--; }
     if (lv.block && g.player.car && this.seen && !this.block && this.blockWait <= 0 && room > 0) this.roadblock(Math.min(room, 2));
     if (this.next > 0) return;
     const driving = g.player.car?.speed > 8, cars = this.sirens.length, crew = lv.squad ? 3 : 2;

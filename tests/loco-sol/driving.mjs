@@ -77,7 +77,7 @@ check("upside down for 3 s offers to turn it over, but not when it's burning", r
 r = await run(() => { const v = car(); drive(v, 60); free(); g.player.hurt(999, null, true); const a = g.player.car === v && !v.driver; let s = 0; const k = v.kmh; adv(1.9); return [a, k, v.kmh]; });
 check("dying at the wheel lets the car coast down", r[0] && r[2] < r[1] * 0.85, r);
 r = await run(() => { const v = car(); v.body.setTranslation({ x: 0, y: -9, z: 48 }, true); adv(0.1); return v.pos.toArray(); });
-check("falling out of the world returns to a road", r[1] > 0.3 && [46, 94, 150].some((l) => Math.abs(Math.abs(r[2]) - l) < 4 || Math.abs(Math.abs(r[0]) - l) < 4), r);
+check("falling out of the world returns to a road", r[1] > 0.3 && [46, 94, 150, 230].some((l) => Math.abs(Math.abs(r[2]) - l) < 4 || Math.abs(Math.abs(r[0]) - l) < 4), r);
 
 r = await run(() => { const v = car("sedan", 0, 48.5, Math.PI / 2, false); adv(2); const a = v.asleep; const w = g.traffic.add("pickup", { x: 14, z: 48.5, yaw: Math.PI / 2 }); g.player.teleport(14, 0.02, 53); g.player.sitIn(w); hold("up"); adv(2.5); free(); return [a, Math.abs(v.pos.x) > 0.5, v.health]; });
 check("parked cars sleep, and move when hit", r[0] && r[1] && r[2] < 100, r);

@@ -29,6 +29,8 @@ import { Quality } from "./core/quality.js";
 import { PerfTest } from "./ui/perf.js";
 import { Scenes } from "./ui/scene.js";
 import { Shops } from "./world/shops.js";
+import { Heists } from "./world/heists.js";
+import { wet } from "./world/country.js";
 import { Hud } from "./ui/hud.js";
 import { Touch } from "./ui/touch.js";
 import { Menu } from "./ui/menu.js";
@@ -45,7 +47,7 @@ class Game {
     this.kind = "waves"; // waves, practice, drive, perf
     this.streets = false; this.fullAt = -1e9; this.wave = 0; this.pocket = 0; this.clock = 0; this.perf = null;
     this.thugs = []; this.bodies = []; this.drops = []; this.vehicles = []; this.mine = null;
-    this.cost = { physics: 0, logic: 0, draw: 0 }; this.alarmed = 0;
+    this.cost = { physics: 0, logic: 0, draw: 0 }; this.alarmed = 0; this.jail = 0; this.term = 0;
     this.acc = 0; this.alpha = 1; this.lastTime = 0; this.spin = 0;
     this.lockFails = 0; this.freeMouse = false; this.escAt = -9;
 
@@ -87,6 +89,7 @@ class Game {
     this.crowd = new Crowd(this);
     this.traffic = new Traffic(this);
     this.law = new Law(this);
+    this.heists = new Heists(this);
     this.shops = new Shops(this);
     this.quality = new Quality(this);
     this.touch = new Touch(this, root);
@@ -161,7 +164,7 @@ class Game {
   start(kind, minutes = 1) {
     sound.start();
     this.perf?.stop(); this.perf = null; this.scenes.stop();
-    this.kind = kind; this.streets = kind === "drive" || kind === "perf"; this.mine = null; this.wave = 0; this.waveRest = 0.6; this.pocket = 0; this.overT = 0;
+    this.kind = kind; this.streets = kind === "drive" || kind === "perf"; this.mine = null; this.wave = 0; this.waveRest = 0.6; this.pocket = 0; this.overT = 0; this.jail = 0;
     this.law.reset(); this.law.on = this.streets;
     for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
     for (const b of this.bodies) this.physics.removeBody(b.body);
@@ -170,7 +173,7 @@ class Game {
     this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = this.sandbox ? T.rewind.max : T.rewind.start;
     this.combo.reset(); this.combo.cash = 0; this.combo.best = 0;
     this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
-    this.player.reset(); this.weapons.reset(); this.shops.reset(); if (kind === "drive") this.pocket = T.shops.start; this.cam.reset(TOWN.start.yaw); this.barrels.reset(); this.dust = 0;
+    this.player.reset(); this.weapons.reset(); this.shops.reset(); this.heists.reset(); if (kind === "drive") this.pocket = T.shops.start; this.cam.reset(TOWN.start.yaw); this.barrels.reset(); this.dust = 0;
     this.day.fix(null); this.day.hour = kind === "waves" ? T.day.waves : T.day.start; this.day.fix(kind === "perf" ? T.day.perf : kind === "practice" ? T.day.start : null);
     this.cam.update(0);
     if (kind !== "perf") for (const [type, x, z, n] of [["sedan", -7.5, 11, 0], ["bike", 3.5, 11.5, 1], ["pickup", -11, 9.5, 3]]) this.traffic.add(type, { x, z, yaw: Math.PI }, PAINTS[n]).keep = true;
@@ -223,24 +226,30 @@ class Game {
   openMap() { if (this.mode === "play") this.pause(); if (this.mode === "paused") this.menu.map(); }
   /** At the counter. The world waits. */
   openShop(id) { this.pause(); if (this.mode === "paused") this.menu.shop(id); }
-  /** After being arrested or going down in town: cash gone, stars gone, and back on the street. */
+  /** After being arrested or going down in town: cash and loot gone, stars gone. Then a spell in the cell, or back on the street. */
   wake() {
     this.scenes.stop();
-    const p = this.player, at = TOWN.places.find((q) => q.id === (p.busted ? "sheriff" : "clinic")).door;
+    const p = this.player, cell = TOWN.cell, term = this.term, at = term ? { x: cell.x + 0.6, z: cell.z + 0.6 } : TOWN.places.find((q) => q.id === "clinic").door; this.jail = term; this.term = 0; this.heists.drop();
     this.law.clear(); for (const t of this.thugs) if (!t.dead) this.physics.remove(t.col);
     for (const b of this.bodies) this.physics.removeBody(b.body);
     this.thugs = []; this.bodies = []; this.drops = []; this.fx.clear(); this.traffic.clear(); this.crowd.clear(); this.mine = null;
     this.combo.reset(); this.combo.cash = this.pocket = 0; this.slow.active = false; this.slow.scale = 1; this.slow.meter = T.slowmo.meter;
-    p.reset(); p.teleport(at.x, 0.02, at.z); p.safe.copy(p.pos); p.yaw = p.viewYaw = -Math.PI / 2; this.weapons.reset(); this.cam.reset(-Math.PI / 2); this.cam.update(0);
+    p.reset(); p.teleport(at.x, 0.02, at.z); p.safe.copy(p.pos); p.yaw = p.viewYaw = -Math.PI / 2; this.weapons.reset(); if (term) this.weapons.current = "fists"; this.cam.reset(-Math.PI / 2); this.cam.update(0);
     this.rewind.cancel(); this.rewind.clear(); this.rewind.tokens = T.rewind.start;
     this.traffic.manage(true); this.crowd.manage(true); this.law.manage(true); this.hud.reset(); this.resume();
+  }
+  /** Time served: out of the sheriff's front door, with the guns handed back. */
+  release() {
+    const p = this.player, at = TOWN.places.find((q) => q.id === "sheriff").door; this.jail = 0;
+    p.setLow(false, true); p.set("move"); p.vel.set(0, 0, 0); p.teleport(at.x, 0.02, at.z); p.safe.copy(p.pos); p.yaw = p.viewYaw = -Math.PI / 2; this.weapons.reset(); this.cam.reset(-Math.PI / 2); this.rewind.clear(); this.hud.message(S.law.out); sound.door();
   }
   toTitle(note) { this.scenes.stop(); this.rewind.cancel(); this.mode = "title"; this.root.classList.remove("playing"); sound.engine(false); sound.siren(0); sound.rotor(0); this.menu.title(note); }
   perfDone(report) { this.perf = null; this.mode = "title"; this.input.clear(); this.root.classList.remove("playing"); sound.stop(); this.report = report; this.menu.report(report); }
   over() {
     this.mode = "over"; this.input.clear(); this.touch.clear(); this.root.classList.remove("playing");
     if (document.pointerLockElement) document.exitPointerLock();
-    this.kind === "drive" ? this.menu.busted(this.player.busted, this.combo.cash + this.pocket) : this.menu.down(this.wave, this.combo.cash + this.pocket);
+    this.term = this.kind === "drive" && this.law.stars ? T.law.jail[this.law.stars - 1] : 0; // going down while wanted counts as caught
+    this.kind === "drive" ? this.menu.busted(this.player.busted, this.combo.cash + this.pocket, this.heists.worth > 0, this.term) : this.menu.down(this.wave, this.combo.cash + this.pocket);
   }
   sideways() { return this.input.touch && view.h > view.w; }
   setTouch(on) { this.input.touch = on; this.root.classList.toggle("is-touch", on); }
@@ -353,7 +362,10 @@ class Game {
   step(dt) {
     this.clock += dt; this.alarmed -= dt; this.day.step(dt);
     this.perf?.step(dt);
-    this.shops.step();
+    if (this.jail > 0) {
+      const c = TOWN.cell, p = this.player.pos; if ((this.jail -= dt) <= 0) this.release(); else if (Math.abs(p.x - c.x) > c.w / 2 || Math.abs(p.z - c.z) > c.d / 2) this.player.teleport(c.x + 0.6, 0.02, c.z + 0.6);
+    }
+    this.shops.step(); this.heists.step(dt);
     this.player.step(dt);
     this.weapons.step(dt);
     for (const t of this.thugs) if (!t.dead) t.step(dt);
@@ -392,6 +404,7 @@ class Game {
   /** Only so many shoot at the player at once. Gangs and police shooting at each other don't count. */
   mayFire(t) {
     if (t.foe && t.foe !== this.player) return true;
+    if (this.law.giving) return false;
     let n = 0; for (const o of this.thugs) if (o !== t && o.firing && o.foe === this.player) n++; for (const o of this.gunners()) if (o !== t && o.firing) n++;
     return n < difficulty().firing;
   }
@@ -423,7 +436,7 @@ class Game {
   hiddenSpot(min, max, p = this.player.pos) {
     for (let i = 0; i < 16; i++) {
       const t = rnd() * Math.PI * 2, d = range(min, max), s = freeSpot({ x: clamp(p.x + Math.cos(t) * d, -EDGE, EDGE), z: clamp(p.z + Math.sin(t) * d, -EDGE, EDGE) });
-      if (s && Math.hypot(s.x - p.x, s.z - p.z) > min * 0.7 && !this.inView(s.x, s.z)) return s;
+      if (s && Math.hypot(s.x - p.x, s.z - p.z) > min * 0.7 && !this.inView(s.x, s.z) && !(Math.abs(s.x - TOWN.vault.x) < 11 && s.z < TOWN.vault.z && s.z > TOWN.vault.z - 8)) return s; // not shut in the vault
     }
     return null;
   }
@@ -511,7 +524,8 @@ class Game {
       const near = Math.hypot(c.view.x - eye.x, c.view.z - eye.z) < 80;
       if (near && dt && (c.burn > 0 || c.wreck && c.wreck < 12 || c.health < T.driving.smoke) && Math.random() < 0.35) this.fx.smoke(c.k.bike ? c.view : { x: c.view.x + c.fwd.x * (c.wreck ? 0 : 1.4), y: c.view.y + 0.5, z: c.view.z + c.fwd.z * (c.wreck ? 0 : 1.4) }, c.burn > 0 || c.wreck);
     }
-    this.barrels.render(this.wheels, visible);
+    if (dt) for (const o of [this.player.car ? null : this.player, ...this.vehicles]) if (o && o.pos.y < 1.5 && visible(o.view) && (o.pos.y < 0.3 || o.k) && Math.hypot(o.vel.x, o.vel.z) > 1.5 && wet(o.pos.x, o.pos.z) > 0.1 && Math.random() < 0.5) this.fx.burst({ x: o.view.x, y: 0.4, z: o.view.z }, WATER, o.k ? 4 : 2, o.k ? 3 : 1.6, { life: 0.5, size: o.k ? 0.2 : 0.1 });
+    this.barrels.render(this.wheels, visible); this.heists.render(this.people, this.glow, visible);
     this.law.render(a, back ? -dt * T.rewind.speed : dt, { boxes: this.people, glow: this.glow }, visible);
     this.crowd.render(a, dt, this.people, visible); this.shops.render(a, dt, this.people, visible);
     if (scene.active || !this.cam.hidesPlayer || this.player.car || this.mode === "title") this.player.fig.draw(this.people);
@@ -553,7 +567,7 @@ class Game {
     this.renderer.render(this.scene, this.cam.cam);
   }
 }
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), WATER = new THREE.Color("#cdeef0");
 
 export async function boot(root) {
   const given = local && new URLSearchParams(location.search).get("seed");

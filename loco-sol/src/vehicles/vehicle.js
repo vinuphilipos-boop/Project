@@ -3,6 +3,7 @@ import { T } from "../data/tuning.js";
 import { clamp, damp, yawOf } from "../core/util.js";
 import { STATIC, VEHICLE } from "../physics/world.js";
 import { SIZE } from "../world/town.js";
+import { wet, LAKE } from "../world/country.js";
 import { nearestRoad } from "../world/roads.js";
 import { MODELS, TYRE, HUB, BURNT } from "./models.js";
 
@@ -87,6 +88,8 @@ export class Vehicle {
     const side = this.vel.dot(this.right);
     this.skid = down > 2 ? Math.abs(side) : 0;
     this.body.applyImpulse(a.copy(UP).multiplyScalar(-Math.min(30, Math.abs(v)) * 0.12 * k.mass * dt * (down ? 1 : 0)), false);
+    const deep = this.pos.y < 1.5 ? wet(this.pos.x, this.pos.z) / LAKE.depth : 0;
+    if (deep) this.body.applyImpulse(a.set(this.vel.x, 0, this.vel.z).multiplyScalar(-T.water.drag * deep * k.mass * dt), false);
     this.lean += ((k.bike ? clamp(this.turn * v * 0.13, -0.65, 0.65) : 0) - this.lean) * damp(7, dt);
     this.was = this.was || new THREE.Vector3(); this.was.copy(this.body.linvel());
 

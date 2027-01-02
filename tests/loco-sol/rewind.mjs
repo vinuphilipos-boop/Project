@@ -70,7 +70,7 @@ r = await run(() => {
   for (let i = 0; i < 6; i++) { thug(g.player.pos.x + 6, g.player.pos.z - 8, false); g.rewind.tokens = 3; if (i) window.noting = true; else note(); g.player.health = 100;
     if (i % 2 === 0) { const v = g.vehicles.find((c) => c.driver && !c.rail && c.usable); if (v) { v.driver.lost(); v.driver = null; g.crowd.pulledOut(v); g.player.sitIn(v); } }
     hold("up", "fire"); adv(3); if (i === 3) g.explosion(g.player.pos, true, null, 0.3); adv(1); big = Math.max(big, g.rewind.bytes); const went = back(1 + i * 0.7); const d = differs(); if (d.length) out.push([i, went, d]); adv(0.7); free(); if (g.player.car) g.player.exitCar(); }
-  adv(5); return { out, big, off: g.vehicles.filter((v) => Math.abs(v.pos.x) > 198 || v.pos.y < -1).length, bodies: g.physics.world.bodies.len() === g.vehicles.length + g.bodies.length, things: g.vehicles.length + g.crowd.list.length };
+  adv(5); return { out, big, off: g.vehicles.filter((v) => Math.abs(v.pos.x) > 298 || v.pos.y < -1).length, bodies: g.physics.world.bodies.len() === g.vehicles.length + g.bodies.length, things: g.vehicles.length + g.crowd.list.length };
 });
 check("a full street with traffic, walkers and a fight matches every time", !r.out.length && !r.off && r.bodies, r);
 check("the recording stays under 2 MB", r.big < 2e6, r); console.log("     recording:", Math.round(r.big / 1024), "KB for", r.things, "vehicles and people");

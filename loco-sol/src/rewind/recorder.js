@@ -24,7 +24,7 @@ const FIELDS = {
   },
   // what police have on top of that
   cop: { num: ["s", "dir", "wait"], yes: ["spots", "through"], vec: [], rot: [], ref: ["beat", "post", "unit", "loop"] },
-  law: { num: ["stars", "unseen", "left", "kills", "cuff", "mash", "safe", "heliWait", "blockWait", "wait", "next"], yes: ["out", "seen"], vec: ["known"], rot: [], ref: ["block", "room"] },
+  law: { num: ["stars", "unseen", "left", "kills", "cuff", "mash", "safe", "heliWait", "blockWait", "wait", "next"], yes: ["out", "seen", "giving"], vec: ["known"], rot: [], ref: ["block", "room"] },
   unit: { num: ["crew", "aboard", "fireT", "shots", "rest", "find", "look", "blocked", "reverse", "tries", "idle"], yes: ["direct", "spots"], vec: [], rot: [], ref: ["path", "goal"] },
   heli: { num: ["yaw", "health", "t", "turn", "fireT", "shots", "rest", "look"], yes: ["spots"], vec: ["pos", "vel", "light"], rot: [], ref: ["state"] },
   person: { num: ["yaw", "t", "dir", "s", "phase", "vx", "vz", "tell", "tellFor"], yes: ["near"], vec: ["pos"], rot: [], ref: ["state", "loop", "tellAt"] },
@@ -68,7 +68,7 @@ export class Rewind {
   clear() { this.spare.push(...this.frames); this.frames = []; this.play = 0; this.wait = 0; this.active = false; this.mark = 1; }
 
   get span() { return this.frames.length ? this.play - this.frames[0].play : 0; }
-  get ready() { return !this.active && this.tokens > 0 && this.span >= R.least && this.g.kind !== "perf"; }
+  get ready() { return !this.active && !this.g.jail && this.tokens > 0 && this.span >= R.least && this.g.kind !== "perf"; }
   get bytes() { return [...this.frames, ...this.spare].reduce((n, f) => n + f.data.byteLength + f.refs.length * 8, 0); }
 
   earn() { if (this.tokens >= R.max) return false; this.tokens++; return true; }
@@ -88,7 +88,7 @@ export class Rewind {
     f.start(); f.clock = g.clock; f.play = this.play; f.dead = p.dead;
     f.put(p, FIELDS.player); f.put(g.weapons, FIELDS.weapons); f.put(g.slow, FIELDS.slow); f.put(g.combo, FIELDS.combo);
     Object.assign(w, { clock: g.clock, tokens: this.tokens, wave: g.wave, waveRest: g.waveRest, pocket: g.pocket, mine: g.mine, pistols: g.weapons.mag.pistols, shotgun: g.weapons.mag.shotgun,
-      hour: g.day.hour, barrels: g.barrels.list.map((b) => [b.fuse, b.t]), walls: p.usedWalls.size ? [...p.usedWalls] : null, yaw: g.cam.yaw, pitch: g.cam.pitch });
+      hour: g.day.hour, heists: g.heists.save(), barrels: g.barrels.list.map((b) => [b.fuse, b.t]), walls: p.usedWalls.size ? [...p.usedWalls] : null, yaw: g.cam.yaw, pitch: g.cam.pitch });
     w.owners = junctions.map((j) => j.owner && { owner: j.owner, since: j.since });
     const L = f.lists;
     L.thugs = g.thugs.filter((t) => !t.dead); L.crowd = [...g.crowd.list]; L.vehicles = [...g.vehicles]; L.drivers = [...g.traffic.drivers]; L.bodies = [...g.bodies]; L.drops = [...g.drops];
@@ -107,7 +107,7 @@ export class Rewind {
 
   // ---- Playing backwards --------------------------------------------------
   begin() {
-    const g = this.g;
+    const g = this.g; if (g.jail) return false;
     if (!this.ready) { if (!this.active && g.kind !== "perf") g.hud.message(this.tokens ? S.rewindEmpty : S.rewindNone); return false; }
     this.had = this.tokens;
     this.capture(); // start from exactly what's on screen
@@ -156,7 +156,7 @@ export class Rewind {
     move(p, FIELDS.player); f.get(g.weapons, FIELDS.weapons); f.get(g.slow, FIELDS.slow); f.get(g.combo, FIELDS.combo);
     g.clock = w.clock; g.wave = w.wave; g.waveRest = w.waveRest; g.pocket = w.pocket; g.mine = w.mine; g.alarmed = 0;
     g.weapons.mag.pistols = w.pistols; g.weapons.mag.shotgun = w.shotgun; g.weapons.locks[0] = g.weapons.locks[1] = null;
-    p.usedWalls = new Set(w.walls); g.day.hour = w.hour; g.barrels.list.forEach((b, i) => g.barrels.set(b, ...w.barrels[i]));
+    p.usedWalls = new Set(w.walls); g.day.hour = w.hour; g.heists.load(w.heists); g.barrels.list.forEach((b, i) => g.barrels.set(b, ...w.barrels[i]));
     junctions.forEach((j, i) => { const o = w.owners[i]; j.owner = o ? o.owner : null; j.since = o ? o.since : 0; });
 
     // Whoever appeared after this moment goes; whoever left after it comes back

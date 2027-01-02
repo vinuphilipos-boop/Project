@@ -58,12 +58,12 @@ export class Menu {
     const g = this.g, c = this.screen("shop", S.shop.titles[id]), cash = el("p", "sub", "", c), note = el("p", "note", "", c), list = el("ul", "goods", undefined, c);
     note.setAttribute("role", "status");
     const draw = (again) => {
-      cash.textContent = S.shop.cash(g.shops.cash); list.replaceChildren();
-      for (const o of g.shops.stock(id)) {
+      cash.textContent = S.shop.cash(g.shops.cash); list.replaceChildren(); const stock = g.shops.stock(id); if (!stock.length) { note.textContent ||= S.shop.nothing; if (again && !g.input.touch) leave.focus({ preventScroll: true }); }
+      for (const o of stock) {
         const li = el("li", "", undefined, list), text = el("div", "", undefined, li); el("b", "", o.name, text);
         if (o.colors) { const sw = el("span", "swatch", undefined, text); for (const k of o.colors) el("i", "", undefined, sw).style.background = k; }
         if (o.no) el("span", "why", o.no, text);
-        const b = this.button(li, o.own ? S.shop.wear : S.shop.buy(o.price), () => { if (g.shops.buy(id, o.key)) { note.textContent = S.shop.bought(o.name); draw(o.key); } });
+        const b = this.button(li, o.own ? S.shop.wear : o.sell ? S.shop.sell(o.price) : S.shop.buy(o.price), () => { if (g.shops.buy(id, o.key)) { note.textContent = S.shop.bought(o.name); draw(o.key); } });
         b.disabled = !!o.no; b.setAttribute("aria-label", `${o.name}. ${b.textContent}`);
         if (again === o.key && !g.input.touch) (b.disabled ? leave : b).focus({ preventScroll: true });
       }
@@ -79,11 +79,11 @@ export class Menu {
     this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
   }
   /** Town only: what it cost, then back on the street. */
-  busted(arrested, cash) {
-    const c = this.screen("down", arrested ? S.law.busted : S.down);
-    el("p", "sub", `${S.law.lost(cash)} ${arrested ? S.law.bustedBody : S.law.downBody}`, c);
+  busted(arrested, cash, loot, term) {
+    const c = this.screen("down", term ? S.law.busted : S.down);
+    el("p", "sub", [term && !arrested ? S.law.caught : "", S.law.lost(cash, loot), term ? S.law.term(term) : S.law.downBody].filter(Boolean).join(" "), c);
     const row = el("div", "row", undefined, c);
-    this.button(row, S.law.on, () => this.g.wake(), "first"); this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
+    this.button(row, term ? S.law.serve : S.law.on, () => this.g.wake(), "first"); this.button(row, S.toTitle, () => this.g.toTitle(), "quiet");
   }
   perf() {
     const c = this.screen("perf", S.perf.title);
