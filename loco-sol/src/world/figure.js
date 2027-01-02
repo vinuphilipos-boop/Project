@@ -1,12 +1,13 @@
 import * as THREE from "three";
 import { damp } from "../core/util.js";
+import { BONES, SLOTS } from "./body.js";
 
 const DOWN = new THREE.Vector3(0, -1, 0);
-const v = new THREE.Vector3(), q = new THREE.Quaternion(), m = new THREE.Matrix4();
+const v = new THREE.Vector3(), q = new THREE.Quaternion();
 const KEYS = ["lift", "pitch", "roll", "tP", "tY", "hP", "aLx", "aLz", "eL", "aRx", "aRz", "eR", "lLx", "lLz", "kL", "lRx", "lRz", "kR"];
 const REST = Object.fromEntries(KEYS.map((k) => [k, 0]));
 
-/** A jointed box figure. Positive limb angles swing forward; knees bend with negative angles. */
+/** A jointed person. Positive limb angles swing forward; knees bend with negative angles. */
 export class Figure {
   constructor(look) {
     const node = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent?.add(o); return o; };
@@ -15,35 +16,16 @@ export class Figure {
     this.tilt = node(this.root, 0, 0.9, 0);
     this.torso = node(this.tilt, 0, 0, 0);
     this.head = node(this.torso, 0, 0.6, 0);
-    this.armL = node(this.torso, -0.3, 0.5, 0); this.armR = node(this.torso, 0.3, 0.5, 0);
+    this.armL = node(this.torso, -0.235, 0.5, 0); this.armR = node(this.torso, 0.235, 0.5, 0);
     this.foreL = node(this.armL, 0, -0.3, 0); this.foreR = node(this.armR, 0, -0.3, 0);
     this.legL = node(this.tilt, -0.12, -0.04, 0); this.legR = node(this.tilt, 0.12, -0.04, 0);
     this.shinL = node(this.legL, 0, -0.42, 0); this.shinR = node(this.legR, 0, -0.42, 0);
-    this.parts = [];
-    this.guns = [];
-    const part = (n, x, y, z, w, h, d, color, list = this.parts) =>
-      list.push({ n, color: new THREE.Color(color), local: new THREE.Matrix4().compose(v.set(x, y, z).clone(), new THREE.Quaternion(), new THREE.Vector3(w, h, d)) });
-    const { skin, shirt, trousers, hair, hat, trim, boots } = look;
-    part(this.torso, 0, 0.3, 0, 0.46, 0.52, 0.25, shirt);
-    part(this.torso, 0, 0.3, -0.115, 0.14, 0.5, 0.05, trim);
-    part(this.torso, 0, 0.02, 0, 0.4, 0.14, 0.26, "#3a2620");
-    part(this.head, 0, 0.13, 0, 0.23, 0.26, 0.24, skin);
-    part(this.head, 0, 0.2, 0.03, 0.25, 0.18, 0.25, hair);
-    if (hat) { part(this.head, 0, 0.28, 0, 0.52, 0.04, 0.52, hat); part(this.head, 0, 0.36, 0, 0.26, 0.15, 0.26, hat); }
-    for (const [arm, fore] of [[this.armL, this.foreL], [this.armR, this.foreR]]) {
-      part(arm, 0, -0.14, 0, 0.14, 0.32, 0.15, shirt);
-      part(fore, 0, -0.14, 0, 0.11, 0.3, 0.12, skin);
-    }
-    for (const [leg, shin] of [[this.legL, this.shinL], [this.legR, this.shinR]]) {
-      part(leg, 0, -0.2, 0, 0.18, 0.44, 0.19, trousers);
-      part(shin, 0, -0.18, 0, 0.15, 0.4, 0.16, trousers);
-      part(shin, 0, -0.38, -0.04, 0.16, 0.1, 0.28, boots);
-    }
-    this.gunSets = { none: [], pistol: [], pistols: [], shotgun: [] };
-    for (const [n, list] of [[this.foreR, [this.gunSets.pistol, this.gunSets.pistols]], [this.foreL, [this.gunSets.pistols]]])
-      for (const l of list) { part(n, 0, -0.42, 0, 0.05, 0.26, 0.07, "#2b2b30", l); part(n, 0, -0.32, 0.06, 0.05, 0.07, 0.13, "#6b4630", l); }
-    part(this.foreR, 0, -0.55, 0, 0.06, 0.62, 0.07, "#2b2b30", this.gunSets.shotgun);
-    part(this.foreR, 0, -0.18, 0.05, 0.07, 0.3, 0.1, "#6b4630", this.gunSets.shotgun);
+    this.bones = BONES.map((k) => this[k]); this.paint = new Float32Array(SLOTS.length * 4);
+    // What they wear. Anything left out is hidden; sleeves are bare arms unless given.
+    const n = made++, plain = { sleeve: look.skin, arm: look.long ? look.shirt : null, panel: look.open === false ? null : look.trim, trim: look.shirt, beard: null, skirt: null, cap: null, long: null, gunR: "#ffffff", gunL: "#ffffff", shotgun: "#ffffff" };
+    const worn = { ...plain, ...look, ...(look.trim && look.open === false ? { trim: look.trim } : { trim: look.shirt }), long: look.mane ? look.hair : null, beard: look.beard ? look.hair : null, skirt: look.skirt || null };
+    if (look.vary) Object.assign(worn, n % 3 === 0 ? { long: look.hair, ...(n % 2 ? { skirt: look.trousers, trousers: look.skin } : {}) } : { beard: n % 4 === 1 ? look.hair : null }, n % 5 < 2 ? { arm: look.shirt } : {}, n % 2 ? { panel: null } : {});
+    SLOTS.forEach((k, i) => { const c = worn[k]; if (c) { TINT.set(c).toArray(this.paint, i * 4); this.paint[i * 4 + 3] = 1; } });
     this.gun = "none";
     this.p = { ...REST };
     this.spin = 0;      // extra forward (-) or backward (+) somersault
@@ -93,16 +75,11 @@ export class Figure {
     this.root.updateMatrixWorld(true);
     return (side ? this.foreL : this.foreR).localToWorld(out.set(0, this.gun === "shotgun" ? -0.88 : -0.57, 0));
   }
-  draw(batch) {
-    this.root.updateMatrixWorld(true);
-    for (const list of [this.parts, this.gunSets[this.gun]])
-      for (const part of list) {
-        m.multiplyMatrices(part.n.matrixWorld, part.local);
-        batch.add(m, this.flash > 0 ? WHITE : part.color);
-      }
-  }
+  /** Adds them to this frame's picture. batch: the boxes drawn alongside, which know the group of people. */
+  draw(batch) { this.root.updateMatrixWorld(true); batch.folk.add(this); }
 }
-const WHITE = new THREE.Color("#fff3d0");
+const TINT = new THREE.Color();
+let made = 0;
 
 // ---- Poses -------------------------------------------------------------
 export const POSES = {

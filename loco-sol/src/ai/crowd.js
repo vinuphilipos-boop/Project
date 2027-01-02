@@ -19,7 +19,7 @@ export class Crowd {
   }
   clear() { this.list = []; this.wait = 0; }
   make(pos) {
-    const c = { fig: new Figure({ skin: pick(SKIN), shirt: pick(TOP), trim: pick(TOP), trousers: pick(LEGS), hair: pick(["#1d1512", "#4a3020", "#77706a"]), hat: rnd() < 0.3 ? pick(["#d8c08a", "#6b4a34"]) : null, boots: "#33241c" }),
+    const c = { fig: new Figure({ skin: pick(SKIN), shirt: pick(TOP), trim: pick(TOP), trousers: pick(LEGS), hair: pick(["#1d1512", "#4a3020", "#77706a"]), hat: rnd() < 0.3 ? pick(["#d8c08a", "#6b4a34"]) : null, boots: "#33241c", vary: true }),
       pos: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), prev: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z), view: new THREE.Vector3(pos.x, (pos.y || 0) + 0.02, pos.z),
       yaw: 0, viewYaw: 0, state: "walk", t: 0, dir: rnd() < 0.5 ? -1 : 1, s: 0, loop: null, near: true, phase: rnd() * 6, vx: 0, vz: 0, lane: range(-0.7, 0.7), pace: range(0.85, 1.2), tell: 0, tellFor: 0, tellAt: null };
     c.shift = (x, z) => this.slide(c, x, z);

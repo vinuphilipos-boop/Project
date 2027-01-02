@@ -27,7 +27,9 @@ import { Law } from "./ai/law.js";
 import { Crowd } from "./ai/crowd.js";
 import { freeSpot } from "./ai/nav.js";
 import { Traffic } from "./vehicles/traffic.js";
-import { taperGeometry, wheelGeometry, PAINTS } from "./vehicles/models.js";
+import { wheelGeometry, PAINTS } from "./vehicles/models.js";
+import { Fleet } from "./vehicles/fleet.js";
+import { People } from "./world/people.js";
 import { Quality } from "./core/quality.js";
 import { PerfTest } from "./ui/perf.js";
 import { Scenes } from "./ui/scene.js";
@@ -74,9 +76,8 @@ class Game {
     this.barrels = new Barrels(this);
     this.physics.step(); // makes the scenery visible to ray casts
     const lit = new THREE.MeshLambertMaterial();
-    this.people = new BoxBatch(s, 3400, lit, true);
-    this.taper = new BoxBatch(s, 120, lit, true, taperGeometry());
-    this.wheels = new BoxBatch(s, 420, new THREE.MeshLambertMaterial({ flatShading: true }), true, wheelGeometry());
+    this.people = new BoxBatch(s, 900, lit, true); this.folk = this.people.folk = new People(s); this.fleet = new Fleet(s, this.town.soil);
+    this.wheels = new BoxBatch(s, 120, new THREE.MeshLambertMaterial({ flatShading: true }), true, wheelGeometry());
     this.glow = new BoxBatch(s, 460, new THREE.MeshBasicMaterial({ toneMapped: false }));
     this.blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#3a2010", transparent: true, opacity: 0.35, depthWrite: false }), 90);
     this.blobs.frustumCulled = false; s.add(this.blobs);
@@ -124,6 +125,7 @@ class Game {
   applyQuality(q, pixels) {
     const sh = this.sun.shadow, size = q.shadow === 2 ? 2048 : 1024, r = q.shadow === 2 ? 42 : 24;
     this.renderer.setPixelRatio(pixels);
+    this.folk.reach = q.people; this.fleet.reach = q.cars;
     this.post.use(q.post, this.input.touch ? 0 : 4); this.shade.hidden = this.post.on;
     this.sun.castShadow = q.shadow > 0; this.blobs.visible = !q.shadow;
     for (const m of this.town.meshes) m.castShadow = q.shadow === 2;
@@ -521,12 +523,12 @@ class Game {
     for (const t of this.thugs) t.render(a, dt);
     scene.active ? scene.camera() : this.cam.update(real);
 
-    for (const b of [this.people, this.glow, this.taper, this.wheels]) b.begin();
-    const out = { boxes: this.people, taper: this.taper, wheels: this.wheels }, eye = this.cam.pos, look = this.cam.dir, far = this.quality.now.view + 5;
+    for (const b of [this.people, this.glow, this.wheels, this.folk, this.fleet]) b.begin(this.cam.pos, this.cam.dir);
+    const eye = this.cam.pos, look = this.cam.dir, far = this.quality.now.view + 5;
     // Cheap test: skip what's well behind the camera (its shadow can't matter) or lost in the haze
     const visible = (p) => { const x = p.x - eye.x, z = p.z - eye.z; return x * look.x + z * look.z > -8 && x * x + z * z < far * far; };
     for (const c of this.vehicles) if (visible(c.view)) {
-      c.render(back ? -dt * T.rewind.speed : dt, out);
+      c.render(back ? -dt * T.rewind.speed : dt, this.fleet);
       const near = Math.hypot(c.view.x - eye.x, c.view.z - eye.z) < 80;
       if (near && dt && (c.burn > 0 || c.wreck && c.wreck < 12 || c.health < T.driving.smoke) && Math.random() < 0.35) this.fx.smoke(c.k.bike ? c.view : { x: c.view.x + c.fwd.x * (c.wreck ? 0 : 1.4), y: c.view.y + 0.5, z: c.view.z + c.fwd.z * (c.wreck ? 0 : 1.4) }, c.burn > 0 || c.wreck);
     }
@@ -548,7 +550,7 @@ class Game {
       this.glow.add(m.compose(v.set(d.x, d.y + Math.sin(this.spin + d.x) * 0.06, d.z), q.setFromAxisAngle(UP, this.spin), s), d.shells ? FX_COLORS.shell : FX_COLORS.cash);
     }
     this.fx.update(dt, this.glow);
-    for (const b of [this.people, this.glow, this.taper, this.wheels]) b.end();
+    for (const b of [this.people, this.glow, this.wheels, this.folk, this.fleet]) b.end();
 
     if (this.blobs.visible) {
       let n = 0;

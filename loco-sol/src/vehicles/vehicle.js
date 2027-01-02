@@ -5,16 +5,16 @@ import { STATIC, VEHICLE } from "../physics/world.js";
 import { SIZE } from "../world/town.js";
 import { wet, LAKE } from "../world/country.js";
 import { nearestRoad } from "../world/roads.js";
-import { MODELS, TYRE, HUB, BURNT } from "./models.js";
 
 const D = T.driving, UP = new THREE.Vector3(0, 1, 0);
 const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m = new THREE.Matrix4(), m2 = new THREE.Matrix4(), s = new THREE.Vector3();
 const AXX = new THREE.Vector3(1, 0, 0), AXZ = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
 
+let made = 0; // gives each one its own dust and rust
 /** A drivable vehicle. Driver is "player", a traffic driver object, or null. */
 export class Vehicle {
   constructor(game, type, at, paint) {
-    this.g = game; this.type = type; this.k = T.vehicles[type]; this.paint = paint;
+    this.g = game; this.type = type; this.k = T.vehicles[type]; this.paint = paint; this.wear = (made++ * 0.381) % 1;
     Object.assign(this, game.physics.vehicle(this.k, this));
     this.pos = new THREE.Vector3(); this.prev = new THREE.Vector3(); this.view = new THREE.Vector3();
     this.rot = new THREE.Quaternion(); this.prevRot = new THREE.Quaternion(); this.viewRot = new THREE.Quaternion();
@@ -196,26 +196,19 @@ export class Vehicle {
 
   // ---- Looks --------------------------------------------------------------
   interpolate(alpha) { this.view.lerpVectors(this.prev, this.pos, alpha); this.viewRot.slerpQuaternions(this.prevRot, this.rot, alpha); }
-  render(dt, out) {
+  render(dt, fleet) {
     const k = this.k, hurt = this.wreck ? 1 : 1 - this.health / 100;
     this.spin = (this.spin + this.forward * dt / k.wheel) % (Math.PI * 2);
     q.copy(this.viewRot);
     if (k.bike) q.multiply(q2.setFromAxisAngle(AXZ, -this.lean));
     m.compose(this.view, q, ONE);
-    for (const p of MODELS[this.type]) {
-      const bent = Math.min(1, hurt * p.loose);
-      a.copy(p.pos); q2.identity();
-      if (bent > 0.1) { a.addScaledVector(p.shift, bent); q2.slerp(p.bend, bent); }
-      m2.compose(a, q2, p.size).premultiply(m);
-      (p.shape ? out.taper : out.boxes).add(m2, this.wreck ? BURNT : p.color || this.paint);
-    }
+    const near = fleet.add(this, m, hurt);
     for (let i = k.bike ? 1 : 0; i < 4; i += k.bike ? 2 : 1) {
       const front = i < 2, len = this.rail || this.asleep ? 0.22 : clamp(this.wheels.wheelSuspensionLength(i) ?? 0.22, 0.05, 0.4);
       a.set(k.bike ? 0 : i % 2 ? k.x : -k.x, -k.h / 2 + 0.2 - len, front ? k.f : k.r);
       q2.setFromAxisAngle(UP, front ? -this.turn : 0);
       q2.multiply(q.setFromAxisAngle(AXX, -this.spin));
-      m2.compose(a, q2, s.set(k.tyre, k.wheel, k.wheel)).premultiply(m); out.wheels.add(m2, TYRE);
-      m2.compose(a, q2, s.set(k.tyre + 0.03, k.wheel * 0.5, k.wheel * 0.5)).premultiply(m); out.wheels.add(m2, this.wreck ? BURNT : HUB);
+      m2.compose(a, q2, s.set(k.tyre, k.wheel, k.wheel)).premultiply(m); fleet.wheel(m2, near, this.wreck);
     }
   }
 }

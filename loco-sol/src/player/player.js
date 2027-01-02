@@ -8,7 +8,7 @@ import { wet, LAKE } from "../world/country.js";
 import { settings } from "../core/settings.js";
 
 const P = T.player;
-const LOOK = { skin: "#b9794f", shirt: "#c8372d", trim: "#f3e3c3", trousers: "#2f3a52", hair: "#1d1512", boots: "#4a2c1c" };
+const LOOK = { skin: "#b9794f", shirt: "#c8372d", trim: "#a32a22", trousers: "#2b3850", hair: "#1d1512", boots: "#4a2c1c", open: false };
 
 const seatRot = new THREE.Quaternion(), leanRot = new THREE.Quaternion(), AXIS_Z = new THREE.Vector3(0, 0, 1);
 

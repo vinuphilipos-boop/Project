@@ -82,10 +82,10 @@ export const T = {
     food: [{ key: "snack", heal: 25, price: 20 }, { key: "meal", heal: 100, price: 60 }],
     outfits: { // looks only
       red: { price: 0, look: null },
-      denim: { price: 100, look: { shirt: "#3f6a92", trim: "#e9dfc8", trousers: "#2b3140" } },
-      ranch: { price: 200, look: { shirt: "#e0b04a", trim: "#7a3b1f", trousers: "#5b4130", hat: "#d8c08a" } },
-      suit: { price: 400, look: { shirt: "#22242c", trim: "#f0e6d2", trousers: "#22242c", boots: "#0f0f12" } },
-      star: { price: 800, look: { shirt: "#2fa396", trim: "#ffc247", trousers: "#f0e6d2", hat: "#f0e6d2", boots: "#c8331f" } },
+      denim: { price: 100, look: { long: true, open: true, shirt: "#3f6a92", trim: "#e9dfc8", trousers: "#2b3140" } },
+      ranch: { price: 200, look: { long: true, open: true, shirt: "#e0b04a", trim: "#7a3b1f", trousers: "#5b4130", hat: "#d8c08a" } },
+      suit: { price: 400, look: { long: true, open: true, shirt: "#22242c", trim: "#f0e6d2", trousers: "#22242c", boots: "#0f0f12" } },
+      star: { price: 800, look: { long: true, open: true, shirt: "#2fa396", trim: "#ffc247", trousers: "#f0e6d2", hat: "#f0e6d2", boots: "#c8331f" } },
     },
   },
   scenes: { police: [1.7, 1.3], shop: [1.2, 1.6], rob: 1.4, again: 20, delay: 0.8, hold: 0.5, carRange: 60, footRange: 40, carWait: 7 }, // seconds and metres
@@ -125,9 +125,9 @@ export const T = {
   },
 
   quality: {
-    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, post: true, pixels: 2, bodies: 12, lights: 4, draws: 300, tris: 500000, floor: 54 },
-    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, post: true, pixels: 1.5, bodies: 6, lights: 2, draws: 150, tris: 200000, floor: 28 },
-    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, post: false, pixels: 1.25, bodies: 6, lights: 0, draws: 90, tris: 100000, floor: 20 },
+    desktop: { fps: 60, civilians: 40, traffic: 14, parked: 20, active: 20, view: 400, shadow: 2, post: true, pixels: 2, bodies: 12, lights: 4, people: 20, cars: 32, draws: 300, tris: 500000, floor: 54 },
+    mid: { fps: 30, civilians: 20, traffic: 8, parked: 10, active: 14, view: 220, shadow: 1, post: true, pixels: 1.5, bodies: 6, lights: 2, people: 11, cars: 18, draws: 150, tris: 200000, floor: 28 },
+    budget: { fps: 30, civilians: 12, traffic: 5, parked: 6, active: 10, view: 140, shadow: 0, post: false, pixels: 1.25, bodies: 6, lights: 0, people: 7, cars: 11, draws: 90, tris: 100000, floor: 20 },
   },
 
   difficulty: {

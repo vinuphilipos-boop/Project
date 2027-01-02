@@ -100,7 +100,7 @@ export function buildTown(scene, physics) {
   const lit = [...glass.values()].map((m) => m.mesh(panes)), bulbs = inside.mesh(new THREE.MeshBasicMaterial({ color: "#ffd89a" }));
   for (const m of [...meshes, ...layers, ...lit]) m.receiveShadow = true;
   scene.add(...layers, ...meshes, ...lit, bulbs, lake(), storm());
-  return { meshes, panes };
+  return { meshes, panes, soil };
 }
 
 /** The ground itself, coloured by where it is. */

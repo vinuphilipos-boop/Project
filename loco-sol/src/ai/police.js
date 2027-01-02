@@ -12,8 +12,8 @@ import { shootAt, Burst } from "./shoot.js";
 
 const L = T.law, a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
 const SKIN = ["#a86f48", "#c48a5e", "#8c5a3b", "#d9a57c"];
-const OFFICER = { shirt: "#2f5f9e", trim: "#ffd257", trousers: "#1f2b45", hair: "#1d1512", hat: "#d9c08a", boots: "#1c1614" };
-const SQUAD = { shirt: "#20262f", trim: "#5f7fae", trousers: "#20262f", hair: "#3b4a63", hat: null, boots: "#121214" };
+const OFFICER = { shirt: "#2f5f9e", trim: "#ffd257", trousers: "#1f2b45", hair: "#1d1512", hat: "#d9c08a", boots: "#1c1614", long: true, open: false };
+const SQUAD = { shirt: "#20262f", trim: "#5f7fae", trousers: "#20262f", hair: "#3b4a63", cap: "#3b4a63", boots: "#121214", long: true };
 
 /** Officers walk a beat until the player is wanted. Then they arrest, search or shoot, depending on the stars. */
 export class Cop extends Thug {
