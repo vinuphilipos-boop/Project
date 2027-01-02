@@ -9,7 +9,7 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
   if (mode !== "waves") acts.push("use", "use", "use");
   acts.push("rewind"); let rewinds = 0;
   const go = () => { if (mode === "waves") return begin(false); begin(); g.start("drive"); adv(0.1); };
-  const places = TOWN.places.filter((q) => q.keeper); let beat = 0, trip = 5, visits = 0, jailed = 0; __loco.settings.scenes = mode !== "waves";
+  const places = TOWN.places.filter((q) => q.keeper); let beat = 0, trip = 5, ride = 20, visits = 0, jailed = 0; __loco.settings.scenes = mode !== "waves";
   const states = {}, bad = []; let kills = 0, best = 0, fastest = 0, deaths = 0, secs = 0;
   go();
   const fin = g.rewind.finish; g.rewind.finish = function () { rewinds++; fin.call(this); };
@@ -19,6 +19,9 @@ const r = await page.evaluate(([seedNo, minutes, mode]) => {
     g.rewind.tokens = 3;
     if (mode === "law" && secs > beat) { beat = secs + 12; g.law.raise(1 + Math.floor(rnd() * 5), g.player.pos, true); } // always in trouble
     if (mode !== "waves" && secs > trip) { trip = secs + 45; const q = places[Math.floor(rnd() * places.length)]; if (!g.player.car && !g.player.dead && !g.jail && !["takedown", "enter"].includes(g.player.state)) { g.player.teleport(q.keeper.x + 2.5 * -Math.sin(q.keeper.yaw), 0.02, q.keeper.z + 2.5 * -Math.cos(q.keeper.yaw)); visits++; } g.heists.bombs = 2; if (g.heists.vault === "shut" && rnd() < 0.3) g.heists.rest.bank = g.heists.rest.jewels = 0; }
+    if (mode !== "waves" && secs > ride) { ride = secs + 60; const p = g.player, v = g.vehicles.find((v) => { // and now and then stand beside a parked car
+      if (v.rail || v.wreck || v.speed > 0.5) return false; const d = v.k.w / 2 + 0.6, x = v.pos.x + Math.cos(v.yaw) * d, z = v.pos.z - Math.sin(v.yaw) * d;
+      if (p.car || p.dead || g.jail || p.state !== "move" || !g.physics.fits({ x, y: 0.05, z }, 0.3, 1.7)) return false; p.teleport(x, 0.02, z); return true; }); if (v) { g.input.release("use"); adv(0.05); g.input.press("use"); } }
     if (mode === "law" && rnd() < 0.5) g.player.health = 100;
     const a = acts[Math.floor(rnd() * acts.length)];
     if (g.player.car && ["use", "dive", "down"].includes(a) && rnd() < 0.93) { /* stay in and keep going */ } else if (rnd() < 0.55) g.input.press(a); else g.input.release(a);
